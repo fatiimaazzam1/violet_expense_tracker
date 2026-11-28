@@ -1,13 +1,15 @@
 # Violet Expense Tracker
 
-An offline personal expense tracker built with Flutter, Dart, GetX, and Hive. The approved MVP includes expense CRUD, date-grouped history and filters, a monthly dashboard, category management, onboarding, and theme/currency preferences.
+Offline personal finance mobile application built with Flutter, Dart and GetX.
 
-## Requirements
+## Current status
 
-- Flutter SDK compatible with the Dart constraint in `pubspec.yaml` (`^3.11.3`).
-- Android toolchain for building and running the Android app.
+The existing implementation is the expense tracker using Hive. The approved Task 2 target extends it to an Income & Cash Tracker with Drift/SQLite, unified income/expense transactions, a Cash opening balance, typed categories with active custom category renaming, Home financial summaries and USD/LBP reporting. These are planned target capabilities, not claims that the current checkout implements them. See [MVP.md](docs/MVP.md) for current progress. No Hive test-data migration is required; do not automatically delete existing Hive files.
 
-## Run
+## Requirements and running the current checkout
+
+- Flutter SDK compatible with the actual Dart constraint in `pubspec.yaml` (previously `^3.11.3`; verify against the checkout).
+- Android toolchain for Android builds and execution.
 
 From the repository root:
 
@@ -16,40 +18,34 @@ flutter pub get
 flutter run
 ```
 
-On a fresh install, complete the Welcome screen to continue to the app. Expense and preference data are stored locally with Hive.
+On a fresh install, follow the Welcome flow. Storage and startup behavior follow the current implementation until the approved Task 2 cutover is complete. Update setup instructions when dependencies or required code generation change.
 
-## Build Android APK
+## Build and validate
 
 ```shell
 flutter build apk --release
-```
-
-The current release build is at `build/app/outputs/flutter-apk/app-release.apk`. It builds successfully but has not been installed or run on a connected Android device; see [`docs/QA.md`](docs/QA.md).
-
-## Validate
-
-```shell
-dart format .
-flutter analyze
-flutter test
+dart format --output=none --set-exit-if-changed .
+flutter analyze --no-fatal-infos --no-fatal-warnings
+flutter test --coverage
 git diff --check
 ```
 
-The actual results for the current implementation, Android build/device status, and known validation gaps are recorded in [`docs/QA.md`](docs/QA.md).
+The formatting, analysis and test commands match the existing GitHub Actions workflow. The formatting check does not rewrite files. Check actual results in [QA.md](docs/QA.md). The APK output path is normally `build/app/outputs/flutter-apk/app-release.apk`; verify the actual artifact and device execution before claiming delivery. No Task 2 build, test, screenshots or device result is asserted here.
 
 ## Project documentation
 
-- Approved requirements: [`docs/PRD.md`](docs/PRD.md)
-- Design observations and visual-verification status: [`docs/DESIGN.md`](docs/DESIGN.md)
-- Implemented structure and data flow: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- Accepted technical decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md)
-- MVP scope/status: [`docs/MVP.md`](docs/MVP.md)
-- QA results and limitations: [`docs/QA.md`](docs/QA.md)
-- Proof-of-concept evidence: [`docs/POC.md`](docs/POC.md)
-- Final implementation review: [`docs/REVIEW.md`](docs/REVIEW.md)
+- [PRD](docs/PRD.md): approved Task 2 requirements and scope.
+- [DECISIONS](docs/DECISIONS.md): active engineering decisions and rationale.
+- [ARCHITECTURE](docs/ARCHITECTURE.md): target technical design and actual implementation as it evolves.
+- [DESIGN](docs/DESIGN.md): target interactions and visual evidence limitations.
+- [MVP](docs/MVP.md): implementation roadmap and progress.
+- [QA](docs/QA.md): test plan and actual results.
+- [REVIEW](docs/REVIEW.md): findings and delivery readiness.
+- [POC](docs/POC.md): optional technical experiment evidence, not implementation instructions.
+- [AGENTS](AGENTS.md): coding-agent workflow and authority.
 
-## Delivery status
+Prior committed versions remain available in Git history. The active documents define Task 2. Bank accounts/transfers, scheduled transactions, multi-currency accounting, automated rates, category icon/type editing and other deferred functionality remain outside the approved scope; see PRD §9. A financial Cash account is not a login account.
 
-The MVP implementation is present in the source tree. Do not treat automated widget tests as Android device validation or as a substitute for presentation screenshots. See the QA and review documents for the current readiness assessment. Genuine product screenshots, a device demonstration, and any APK delivery artifact must be captured/verified before claiming those deliverables.
+## Delivery
 
-CSV/PDF export, monthly budgets, local notifications, multilingual support, cloud sync, and user accounts are outside the approved MVP scope.
+Task 2 delivery verification is pending. Update actual functionality, setup, genuine screenshots and verified artifacts as implementation progresses; do not present planned work or historical test results as delivered features.

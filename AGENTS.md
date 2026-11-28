@@ -1,119 +1,83 @@
 # Agent Guide — Violet Expense Tracker
 
-## Project at a glance
+## 1. Authority and current state
 
-This repository contains an **offline-first personal expense tracker** built with Flutter/Dart, GetX, and Hive. It has no account, backend, cloud sync, or runtime network requirement. The approved product contract is [`docs/PRD.md`](docs/PRD.md) v1.1.0; accepted technical decisions are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+The active contract is Task 2. Read `docs/PRD.md` v2.0.0 and `docs/DECISIONS.md` (BD-01–09, AD-01–07, C-01–08; ADR-017–032) first. `docs/ARCHITECTURE.md` and `docs/DESIGN.md` describe the target; `docs/MVP.md` defines milestone scope and progress; `docs/QA.md` defines verification; `docs/REVIEW.md` records readiness. Git history and optional `docs/POC.md` are evidence, not active requirements. Figma/MCP is not required for current implementation; a redesign is outside the approved scope. Do not treat previous Task 1 decisions or current legacy source as authority over the active contract.
 
-Use this guide to orient yourself, then inspect the relevant source and current Git status before changing code. Do not assume the worktree is clean or that a prior report describes the current checkout.
+The existing source was previously documented as Flutter/GetX/Hive. Task 2 is planned until actual code and tests prove implementation. Inspect `git status --short --branch`, relevant code, tests, dependencies and CI before work. If active documents conflict, report the exact conflict and affected references; do not independently change behavior. The owner approves engineering decisions and feature scope.
 
-## Source-of-truth order
+## 2. Engineering guardrails
 
-1. Approved PRD and accepted ADRs.
-2. [`docs/DESIGN.md`](docs/DESIGN.md) for observed Figma intent and what is not verified.
-3. Current implementation and tests.
-4. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/QA.md`](docs/QA.md), and other project notes.
+- Follow the active PRD and decisions; preserve applicable existing functionality. No new feature, architectural deviation, dependency outside the approved plan or unnecessary refactoring without owner approval.
+- Use the approved Drift/SQLite repository architecture, one initialized connection, GetX Bindings, Rx and targeted Obx. Controllers depend on repository contracts, not storage APIs. GetBuilder is not mandatory; native forms and local state are appropriate for local interactions. Use watch/get selectively and manage subscriptions.
+- Use the approved four-entity schema, constraints, stable identities and exact USD cents. Derive totals; use SQL aggregation and Dart formulas. Respect approved bounds, rate precision, rounding and checked arithmetic in the active documents.
+- No Hive-to-SQLite migration: existing data is development test data. Initialize fresh SQLite; do not automatically erase legacy files. Preserve real data during future SQLite schema upgrades. Temporary transition code is not a permanent dual-storage design.
+- Never block a valid expense solely because available funds are insufficient. First use can start at $0; a confirmed expense can produce a negative current balance. Follow the exact projected-balance rule in FR-39 and ADR-021. Do not persist before confirmation.
+- Preserve transaction IDs on edit; respect matching category type, soft deletion, inactive historical references and original identity/name/icon on reactivation. No bulk reassignment workflow. Respect the approved current/past date policy.
+- Allow renaming active custom categories under FR-44. Protect default categories from rename and deactivation, and preserve the category ID, type, icon, active status and transaction references when the name changes.
+- USD is the only input/storage currency. LBP is display-only via the approved manual exact rate; no market-rate assumption or financial record rewrite. Keep Home totals independent of history filters. Both charts are required but scheduled after core verification.
+- Reuse the existing visual identity and useful Flutter components. Do not invent Figma tokens, screenshots or exact visual fidelity. Keep the application offline. No deferred Bank/transfer, scheduled transaction, debt/adjustment, category icon/type editing, automated rate or other out-of-scope feature.
 
-If Figma observations conflict with the PRD/ADRs, preserve the approved product behavior. Do not infer missing visual specifications or expand scope. Make docs reflect actual code and test results; never claim device, CI, or visual verification that was not run.
+### Code quality principles
 
-## Technology and boundaries
+- Apply SOLID, DRY, KISS and YAGNI pragmatically. Avoid unnecessary abstractions and premature optimization.
+- Prefer readable, strongly typed, focused and testable code; follow existing Dart, Flutter and repository conventions.
+- Reuse appropriate existing components without preserving superseded behavior.
+- Maintain separation of concerns and a single source of truth for business rules and financial state.
+- Evaluate meaningful technical choices in terms of correctness, maintainability, scalability, performance and implementation complexity.
+- Justify new dependencies and abstractions before introducing them.
+- Do not silence analyzer warnings, conceal errors or weaken tests merely to make verification pass.
 
-- Flutter with Dart constraint `^3.11.3`; GetX (`get`) for reactive state, named routes, and dependency injection.
-- Hive/Hive Flutter for offline expenses, categories, and settings. Existing `fl_chart`, `intl`, and `uuid` dependencies are used.
-- Do not add a dependency or introduce a second state-management solution without a genuine, justified requirement.
-- Keep presentation in views/widgets, product rules and reactive application state in controllers, and Hive operations in `HiveService`.
-- Views/controllers must not access Hive boxes directly. Controllers should not build widget trees. Bindings supply dependencies through constructors; do not register duplicate services/controllers.
-- Preserve existing Hive type IDs, field indexes, box names, stable category IDs, and expense IDs. Schema changes require careful compatibility review.
-- Preserve user changes. Inspect `git status --short --branch` before work; do not reset, clean, checkout, or overwrite unrelated files. Do not commit or push unless explicitly requested.
+## 3. Feature-by-feature workflow
 
-## Application structure
+1. At the start of a new feature session, read applicable active docs and inspect the actual checkout. Do not begin implementation during a read-only comprehension check.
+2. Present a scoped plan: requirement/ADR IDs, proposed files, responsibilities, data flow, dependencies, alternatives/trade-offs where meaningful, tests, risks and documentation impact. Identify genuine conflicts; ordinary technical implementation choices must respect the contract. Wait for explicit implementation authorization.
+3. Implement only the approved milestone/feature. Keep intermediate changes buildable/testable where practical; preserve unrelated user changes and avoid broad rewrites. Never silently expand scope or advance to the next milestone.
+4. Explain the actual implementation so the owner can understand and maintain it: changed files, flow, relevant concepts, validation, error handling and trade-offs. Run focused tests and appropriate regression checks. Report actual command outcomes and gaps, not predicted success.
+5. Update affected documentation in the reviewed feature change using `docs/MVP.md` §4. Present the code/documentation diff summary, evidence and remaining limitations for owner review. Do not mark Verified until applicable gates are satisfied.
+6. Do not commit or push without explicit authorization. After an authorized push, observe and report the actual CI result when available. Do not reset, clean, force-push, checkout over user changes, delete data or overwrite unrelated files. Preserve LF normalization conventions.
 
-```text
-lib/
-  bindings/     app, main-shell, onboarding, category, expense, and form DI
-  controllers/  expense/category/form/navigation/onboarding/settings state
-  models/       Expense, Category, generated Hive adapters
-  routes/       route names and GetPage definitions
-  services/     HiveService (all local storage access)
-  utils/        stateless currency formatting helper
-  views/        Welcome, main shell, Home, Dashboard, Categories, Settings,
-                Expense Details, shared Add/Edit form
-  widgets/      reusable form controls, category icon and category dialogs
-test/           controller, service, binding, startup, and widget tests
-docs/           approved product/design/architecture/decision/QA records
-```
+### Owner learning and understanding
 
-Use the existing structure and naming conventions. Some Home components (expense rows, date grouping, filters, and state panels) are private to the view rather than separate public widgets.
+The owner must be able to understand, explain and maintain the implementation.
 
-## Architecture and application state
+- Before implementation, explain the proposed approach, relevant concepts, responsibilities, data flow and meaningful trade-offs in clear, understandable language.
+- After implementation, explain the actual code changes, important classes and methods, execution flow, validation, error handling and test coverage.
+- Do not assume that generated code is understood or accepted merely because it compiles or passes tests.
+- Keep explanations focused on the current feature.
 
-### Startup and dependency lifecycle
+### Session continuity
 
-`main()` initializes Flutter and `HiveService`, loads saved settings, reads onboarding completion, then selects `/welcome` or `/home` before `runApp`. The app binding registers the already initialized `HiveService` and preloaded `SettingsController` once. The `/home` `MainBinding` lazily registers the shared `ExpenseController`, `CategoryController`, and `MainNavigationController`. Details resolves the existing expense controller; it must not create another one. Add/Edit gets a fresh route-scoped `ExpenseFormController`.
+Treat repository documentation, source code, tests and Git history as the persistent project context.
 
-### State-management conventions
+At the beginning of each new feature session:
 
-- Shared app data and preferences are GetX observables (`RxList`, `Rxn`, `RxBool`, etc.); views observe only the smallest areas that need updates with `Obx`.
-- Use local widget state for ephemeral dialog drafts and local interactions. Do not wrap an entire screen in a reactive builder unnecessarily.
-- Keep async operation outcomes explicit. Update observable state only after persistence succeeds. Expose errors and preserve user-entered values when writes fail.
-- Follow existing GetX route and controller lifecycle. Reuse the registered app-wide `HiveService` and shell-owned controllers.
+- Read AGENTS.md and the applicable active documentation.
+- Inspect MVP.md and QA.md for actual implementation progress and verification evidence.
+- Confirm that the required feature dependencies are satisfied.
+- Inspect relevant existing code before proposing modifications.
+- Do not assume that work discussed in another conversation was implemented or verified.
 
-### Models and Hive persistence
+## 4. Documentation maintenance
 
-- `Expense` Hive type ID **0**: `id` index 0, `amount` index 1, `categoryId` index 2, `date` index 3, nullable `note` index 4.
-- `Category` Hive type ID **1**: `id` index 0, `name` index 1, `iconKey` index 2, `isDefault` index 3.
-- Boxes: `expenses` (`Box<Expense>`), `categories` (`Box<Category>`), and `settings` (`Box<dynamic>`).
-- Settings keys: `themeMode` (`ThemeMode.name`), `currencySymbol`, `onboardingCompleted`.
-- Built-in categories use stable IDs `food`, `transport`, `bills`, `shopping`. Seed missing defaults without replacing existing category records; default categories cannot be deleted.
-- Expense updates retain their original ID. Categories are referenced by ID, never by display name.
-- Default settings are Light theme and USD (`$`). Persist preference changes before applying them; failed writes keep the previous state and show an error.
-- Onboarding completion is persisted before navigating. If persistence fails, stay on Welcome and allow retry.
-- If category reassignment fails partway, retain the source category. A retry resumes for expenses still linked to it; this is not transactional rollback.
+Use the maintenance matrix in `docs/MVP.md` §4 as the detailed policy, subject to the active contract and the optional-document policy in this guide. Report stale references for correction rather than treating them as implementation prerequisites. Update MVP status and QA evidence after relevant work; update ARCHITECTURE and DESIGN when actual structure or interactions change, README when actual features/setup change, REVIEW when real findings or readiness change. PRD and decision content change only with owner approval; evidence-backed status updates must not alter accepted behavior. Update AGENTS only for approved workflow/convention changes. Update optional POC only when a genuine relevant technical experiment is conducted; do not invent evidence or recreate it as a mandatory deliverable. Figma/MCP work is not required in the current implementation workflow. No blanket rewriting of every document. Git preserves previous committed revisions; do not recreate historical active instructions. State planned vs implemented vs verified explicitly.
 
-## Implemented screens and navigation
+## 5. Testing and evidence
 
-| Route / destination | Implementation |
-| --- | --- |
-| `/welcome` | First-launch onboarding; completion is persisted before entering the app. |
-| `/home` | Main four-destination shell: Home, Dashboard, Categories, Settings. |
-| Home tab | Reactive expenses sorted newest-first and grouped by local calendar day; daily totals, note/title, amount, date, and category/icon; category and inclusive date-range filters; separate first-time empty, filtered-empty, loading, and error states; Add action. Expense tap opens Details. |
-| Dashboard tab | Current calendar-month total and spending distribution by category, displayed with `fl_chart`; empty-month state instead of an empty chart. |
-| Categories tab | Built-in defaults and custom categories, creation with icon, safe deletion, and reassignment of linked expenses. Category editing is not in approved scope. |
-| Settings tab | Persisted Light/Dark and USD/EUR/LBP/GBP display-symbol choices. Currency selection changes formatting only; it never converts amounts. |
-| `/expense/details` | Selected expense information, Edit and confirmed Delete actions, missing-record state, and retryable read/delete errors. |
-| `/expense/add`, `/expense/edit` | Shared native form. Edit loads existing values and retains original ID. Validates positive decimal amount, required category, and optional note up to 200 characters. Date picker defaults to today; future dates require ADR-007 confirmation. Successful persistence gives feedback and returns Home; failed save retains values. |
+Follow `docs/QA.md` and milestone gates in `docs/MVP.md`. Use unit tests with fake repositories, real isolated Drift/SQLite tests, widget tests and relevant future schema-upgrade tests. During final QA use selective Flutter integration tests and manual Android verification. Retain the existing CI formatting, analysis, automated tests and coverage policy; add the separate emulator job only after it is configured and verified. Preserve required regression coverage and adapt obsolete assertions to the approved behavior. Do not claim test counts, green CI, device execution, performance, screenshots, release artifacts or mentor approval without evidence. A passing widget suite does not establish Android runtime readiness. Record actual outcomes in QA.md.
 
-Route constants and page bindings are defined in `lib/routes/app_routes.dart` and `lib/routes/app_pages.dart`. Check these files before adding or changing navigation.
+## 6. Failure handling and stop conditions
 
-## Design and visual language
+Investigate and correct ordinary implementation errors and failing tests within the approved feature scope. Report the root cause, correction and actual verification results.
 
-- Design source: [`docs/DESIGN.md`](docs/DESIGN.md) and its linked Figma Make preview. Existing Figma inspection described a portrait, single-column app with violet/purple accents, light lavender/off-white surfaces, dark primary text, muted metadata, softly tinted category icon tiles, rounded cards/dialogs, and four-tab bottom navigation.
-- The Flutter app currently uses Material 3 `ThemeData` with `ColorScheme.fromSeed(seedColor: Colors.deepPurple)` for light and dark themes. Prefer the existing theme and semantic `ColorScheme` values rather than scattering new hard-coded colors.
-- Typography follows a clear hierarchy: large/light Welcome headline, strong screen and expense titles, small uppercase accent eyebrow labels, and quieter supporting text/metadata. **No authoritative font family, sizes, line heights, exact color tokens, spacing, radii, or shadows have been verified.** Do not invent claims of exact Figma fidelity or introduce a custom font without evidence/approval.
-- Use a narrow, portrait-first, responsive layout. PRD targets 320–430px; automated widget coverage includes 320px for selected screens, but physical-device/text-scaling/keyboard checks remain outstanding.
-- Use native Flutter controls, date pickers, dialogs, snackbars, and navigation; do not port React/CSS/web-specific behavior. The target expense flow is Home → Details → Edit/Delete, not the prototype's expense action dialog.
-- `CategoryIcon` centralizes rendering of persisted `iconKey`s. `CurrencyFormatter` is stateless and receives the amount and selected symbol.
-- A user-provided Figma MCP `src/main.tsx` snapshot is not the complete design project. Historical observations do not equal current screenshot-based visual acceptance. See `docs/MCP.md` and `docs/DESIGN.md`.
+Stop and request owner guidance when:
 
-## Testing and verification
+- Active requirements or approved decisions materially conflict.
+- A correction requires changing an approved business rule, architecture or feature scope.
+- A destructive or irreversible operation is required.
+- A new dependency or architectural change outside the approved plan is necessary.
+- Required verification remains blocked or unsuccessful after reasonable investigation.
 
-Use the smallest relevant test while iterating, then run the full checks for a broad change:
+Never weaken tests, conceal failures, bypass required checks or replace approved requirements with easier implementation behavior.
 
-```powershell
-dart format .
-flutter analyze
-flutter test
-git diff --check
-```
-
-At the last recorded verification, all 90 tests passed, analysis was clean, formatting checked 53 Dart files with no changes, and the release APK built successfully. These are historical results; rerun required commands after code changes. Check [`docs/QA.md`](docs/QA.md) for the recorded test coverage and limitations.
-
-The last recorded release build is `build/app/outputs/flutter-apk/app-release.apk` (49.2 MB). No Android device/emulator was connected, so that APK was not installed or run on Android. No iOS test, physical-device performance measurement, genuine product screenshots, or final pixel-level Figma comparison is claimed. Do not report presentation readiness until manual Android checks and requested delivery evidence are completed.
-
-## Scope and next-agent checklist
-
-- Approved scope is PRD v1.1.0. CSV/PDF export, budgets, notifications, multilingual support, cloud sync, accounts, and category editing are excluded unless explicitly approved.
-- Before implementing: inspect `git status`, relevant code/tests, and the applicable PRD/design/ADR sections. Confirm whether an apparent feature is truly absent.
-- Add focused tests for introduced behavior; do not weaken existing tests.
-- Update only directly relevant docs and record actual command results.
-- Keep the working tree uncommitted unless the user explicitly requests a commit.
-- The Android application ID is still the Flutter placeholder `com.example.violet_expense_tracker`; obtain approval for a release identifier before external distribution.
+Do not claim feature verification or Task 2 completion until the applicable acceptance criteria, actual verification evidence and readiness review support it.

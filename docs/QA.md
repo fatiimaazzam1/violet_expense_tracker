@@ -1,62 +1,88 @@
-# Violet Expense Tracker — QA Record
+# Violet Expense Tracker — Task 2 Quality Assurance
 
-**Scope:** Approved PRD v1.1.0 MVP. Optional bonuses and QR Menu Admin requirements are excluded.
+**Scope:** PRD v2.0.0, ADR-017–ADR-032, C-01–C-08.
+**Status:** Planned. No Task 2 tests, CI runs, device checks or performance measurements are recorded in this revision.
 
-## Latest automated verification
+## 1. Authority and evidence
 
-These are the results of the final code verification run for this implementation:
+[PRD.md](PRD.md) defines acceptance; [DECISIONS.md](DECISIONS.md) defines approved behavior; [ARCHITECTURE.md](ARCHITECTURE.md) and [DESIGN.md](DESIGN.md) specify the target; [MVP.md](MVP.md) defines milestone gates. This file specifies verification, not new product requirements. Earlier results are available in the committed history; they are not evidence for Task 2. Adapt applicable regression tests and replace assertions for superseded behavior; do not weaken required coverage.
 
-| Command | Result |
+## 2. Test strategy (ADR-032)
+
+| Layer | Approach |
 | --- | --- |
-| `dart format .` | Passed; 53 Dart files checked, 0 changed. |
-| `flutter analyze` | Passed; no issues found. |
-| `flutter test` | Passed; all 90 tests passed. |
-| `git diff --check` | Passed; no whitespace errors. Git emitted line-ending normalization warnings for `docs/DECISIONS.md` and `docs/DESIGN.md`. |
-| `flutter build apk --release` | Passed; created `build/app/outputs/flutter-apk/app-release.apk` (49.2 MB). The APK was not installed or launched on an Android device. |
+| Unit | Exact money parsing/formatting, formulas, date and category rules, controllers with fake repository contracts; simulated failures. |
+| Database | Real isolated Drift/SQLite database; in-memory for focused tests and temporary file-backed storage for reopen/persistence tests. Exercise constraints, aggregates, streams, atomic writes and idempotent initialization. |
+| Widget | Native forms, targeted reactive state, navigation, dialogs, filter states, error recovery, and responsive layout with isolated dependencies. |
+| Schema upgrades | Test applicable future SQLite schema upgrades and preservation of real data. No Hive-to-SQLite migration is in scope (C-05). |
+| Integration | Select critical full-app journeys with Flutter `integration_test` on Android, using isolated test data during final QA. |
+| Manual | Android emulator/device interaction, restart, offline operation, delivery screenshots and performance measurements. |
 
-### Test coverage
+Regular CI retains formatting, analysis, automated tests and coverage on pushes and pull requests to main/develop. A separate emulator integration-test job is planned only after configuration and verification. Do not claim it already exists. Preserve existing LF and analysis policy (DECISIONS.md). Playwright is not the planned native-mobile test tool.
 
-- **Startup and bindings:** first-launch startup, route/controller registration, and reuse of the registered services/controllers.
-- **Expense controllers and persistence:** expense create/edit/delete, stable IDs on edit, input validation, storage failure behavior, reactive updates, category/date filtering, and local-calendar date boundaries.
-- **Expense form:** Add/Edit rendering and prefill, amount/category/note validation, date selection, future-date confirmation, failure value preservation/retry, duplicate-submit protection, edit loading/missing/error states, and post-save navigation.
-- **Home and Details:** empty Home state, Add navigation, reactive filter/display behavior, Details navigation, and confirmed deletion including the final expense.
-- **Categories:** default seeding and protection, custom category validation/CRUD, linked-expense reassignment, partial failure safety, and Add Expense selector integration.
-- **Dashboard and Settings:** current-month totals and category breakdown, empty-month state, currency formatting, persisted preference behavior, theme persistence ordering, and onboarding retry after a failed write.
-- **Hive:** adapter/box initialization, CRUD, reopen/reload persistence, and explicit failure behavior.
-- **Responsive widget check:** Welcome and Home are exercised at 320px. This is a widget-test result, not physical-device verification.
+## 3. Planned acceptance scenarios
 
-The suite uses fakes for controller/widget tests and Hive-backed tests where persistence behavior is under test. Passing widget tests do not establish device runtime, pixel-level visual matching, or performance targets.
+All cases below are **Planned**, not passed. IDs in this table identify QA scenarios, not new requirements. Tests may cover more than one scenario. Feature plans choose the exact test files and implementation.
 
-## Android and platform verification
+| Case | Expected behavior | PRD reference | Primary test layer |
+| --- | --- | --- | --- |
+| QA-01 Money inputs | Parse exact USD cents from text; accept positive transaction values with at most two fractional digits and maximum $999,999,999.99; reject zero, negative, malformed, unsupported and over-precision inputs. Format USD with two digits. | FR-04, FR-28 | Unit, widget, DB |
+| QA-02 Opening balance | Welcome prefills $0.00; explicit confirmation; accept zero or positive up to the same limit; reject negative or over-precision input. Opening balance is not a transaction or monthly income. | FR-32, FR-36–FR-38 | Unit, widget, DB |
+| QA-03 First-use persistence | Initialize exactly one Cash account and onboarding consistently; retry after failed initialization without duplicates or partial completion. Relaunch does not reset balance. A legacy Hive flag cannot bypass missing SQLite initialization. | FR-29–FR-32, FR-35–FR-37 | DB, widget, integration |
+| QA-04 Default categories | Stable expense IDs and required income defaults; repeated initialization does not duplicate or overwrite existing records; protect defaults. | FR-18, FR-20, FR-28 | DB, unit |
+| QA-05 Category validation | Trim names, require nonempty names ≤30 characters and icon/type; case-insensitive uniqueness per type across active/inactive records; same name across different types allowed. | FR-19, FR-22, FR-42 | Unit, DB, widget |
+| QA-06 Deactivation | Custom category becomes inactive; historical label/icon/ID preserved, balances unchanged; no physical deletion or bulk reassignment. New assignments exclude inactive categories. | FR-19–FR-21 | DB, widget |
+| QA-07 Reactivation | Add matching inactive name/type → original record becomes active with original ID/name/icon even when a different icon is supplied; active duplicate rejected. | FR-22, FR-42 | Unit, DB, widget |
+| QA-08 Transaction creation | Income or expense references Cash and matching active category, positive cents, type, date and optional note; exactly one record per successful save; reject missing or incompatible required references. | FR-01, FR-04, FR-07, FR-28, FR-36 | Unit, DB, widget |
+| QA-09 Date and note | Default today; past/current local dates allowed, future rejected in picker and business validation; optional note ≤200 characters. | FR-05–FR-07 | Unit, widget |
+| QA-10 Details/edit/delete | Details-first; prefilled edit preserves ID and account; type change clears old category and requires compatible active choice; confirmed delete removes one record; canceled delete writes nothing. | FR-02–FR-03, FR-33, FR-39 | DB, widget |
+| QA-11 Editing transactions with inactive categories | Existing transaction can retain its own inactive category without reactivation; changed category/type requires an active matching category. | FR-02, FR-07, FR-21 | Unit, DB, widget |
+| QA-12 First expense at zero | With opening $0 and no income, $50 expense shows soft warning; cancel → no write and $0; confirm → one expense and −$50; later $200 income → $150. Opening remains $0. | FR-37–FR-39 | Unit, DB, widget, integration |
+| QA-13 Projected balance | Add/edit/delete preview uses current − old signed effect + new signed effect. Warn only when projected <0 and lower than current; neutral or improving negative balances do not warn. Ordinary deletion confirmation remains required. Confirmed deficit is permitted. | FR-02–FR-03, FR-39, PRD §5.9 | Unit, DB, widget |
+| QA-14 Checked arithmetic | Reject unsupported values/overflow without wraparound or invalid persisted state; protect SQL aggregate, projection and conversion calculations. | FR-04, FR-28, FR-37, FR-43, PRD §5.9 | Unit, DB |
+| QA-15 Summaries | Lifetime Cash balance = opening + income − expenses; monthly net excludes opening; empty totals are zero. Edits and deletions change totals correctly; local month rollover refreshes summaries. | FR-14, FR-16–FR-17, FR-38 | Unit, DB, widget |
+| QA-16 History | Newest first, grouped by local date; correct sign and green/red styling; category label/icon and note/title where applicable. Separate daily income/expense totals use filtered records. | FR-08–FR-09 | DB, widget |
+| QA-17 Filters | All/Income/Expense with compatible category selections (including inactive with history) and inclusive date range; combined filters and clearing; distinct first-time and filtered-empty states; Home totals independent. | FR-10–FR-13, FR-17, FR-40 | Unit, DB, widget |
+| QA-18 Rate validation | No assumed market rate; require positive exact rate with at most two fractional digits before enabling LBP; reject invalid inputs; USD remains valid if no rate; persist rate updates. | FR-25, FR-27, FR-43 | Unit, DB, widget |
+| QA-19 Conversion | USD input always; display-only conversion from authoritative cents using current rate, round whole LBP ties away from zero. $10.50 × 89,500.50 = 939,755.25 → 939,755 LBP; ±$0.01 at rate 50 → ±1 LBP. Rate/currency changes leave financial rows unchanged and update historical equivalents. | FR-25–FR-27, FR-43 | Unit, DB, widget |
+| QA-20 Preferences | Light/dark and USD/LBP settings persist; load saved preferences; on failed write preserve prior state and show retryable failure. | FR-23–FR-27, FR-35, FR-43 | DB, widget |
+| QA-21 Integrity | Enforce required fields, PK/FK, category/type compatibility, unique category names per type and amount constraints; reject orphaning operations; atomic related writes and idempotent defaults. No independently stored totals. | FR-07, FR-18–FR-22, FR-28, FR-32 | DB |
+| QA-22 Error handling | Missing transaction distinct from read failure; appropriate return/retry. Failed writes retain input/state and no false success/navigation; retry applicable. | FR-03, FR-12–FR-13, FR-24, FR-34–FR-35 | Unit, widget, DB |
+| QA-23 Reactive lifecycle | Streams emit initial and changed data; summaries, history and categories update after successful writes; scoped subscriptions disposed; no duplicate subscriptions or unnecessary manual refresh; targeted Obx. | FR-17, NFR-06 | Unit, DB, widget |
+| QA-24 Navigation | Home, Transactions, Categories, Settings; accessible Add, Details/Edit/Delete; correct screen states and read-only currency display. | FR-33–FR-35, FR-41, FR-26 | Widget, integration |
+| QA-25 Charts (last) | Both current-month charts (income/expense comparison and expense-category pie); correct totals, inactive historical categories included where applicable, display currency and empty states; history filters do not alter charts. | FR-14–FR-17 | DB, widget, manual |
+| QA-26 Persistence and offline | Fresh SQLite initialization without importing Hive test data or automatically deleting old files; reopen and device restart preserve Task 2 records; no network required. Test future SQLite upgrades when applicable. | FR-28–FR-32 | DB, integration, manual |
+| QA-27 Layout and feedback | English UI, inline validation, target widths 320–430px, light/dark, keyboard/text scaling and long values; no clipping in verified scenarios. | NFR-03–NFR-05, DESIGN.md | Widget, manual |
+| QA-28 Performance | Measure startup under 3s and save + UI under 500ms on a documented mid-range Android device; record environment, timing boundary and observations. No claim from library choice or widget tests. Preserve PRD's 10-second expense-entry target as a target, not a result. | NFR-01–NFR-02, PRD §3 | Manual/performance |
+| QA-29 Delivery | Full applicable checks; green CI on delivery commit on develop; Android execution; at least three genuine screenshots and requested artifacts verified; record gaps and actual device/platform results. | NFR-07, PRD §8 | CI, integration, manual |
+| QA-30 Active custom category rename | Rename an active custom category and verify persistence across restart. Reject default/inactive targets, empty or over-length trimmed names, and case-insensitive duplicates belonging to another active or inactive category of the same type. Allow the same name in a different type. Preserve the category ID, type, icon and active status, linked transaction records and references, amounts, financial classifications and balances. Verify updated labels in history, Details, category filters and reports as those views become available. Failed rename retains the previous valid category state and the entered name for retry. | FR-22, FR-35, FR-44 | Unit, DB, widget |
 
-- `flutter devices` found Windows, Chrome, and Edge, but no Android device or emulator. No physical Android interaction test is claimed.
-- Release APK build succeeded at `build/app/outputs/flutter-apk/app-release.apk`; device installation/runtime remain unverified.
-- iOS build/device verification: not performed; no claim is made.
-- The Android application ID remains the Flutter placeholder `com.example.violet_expense_tracker`; choose/approve a production package identifier before external release.
+## 4. Execution and evidence collection
 
-## Visual, performance, and delivery gaps
+Run focused checks while implementing each phase; run broader regressions when behavior or shared layers change. Inspect the current checkout for exact commands and compatible toolchain. Regular CI uses `flutter pub get` followed by these checks from the repository root:
 
-- The final Flutter screens were not verified pixel-by-pixel against the Figma Make design. Historical Figma observations and known visual gaps are in `DESIGN.md`.
-- No genuine product screenshots are currently recorded as project deliverables.
-- NFR-01/02 startup and save/update performance targets were not measured on a documented mid-range Android device.
-- Text scaling, keyboard behavior, color contrast, and the full 320–430px range were not verified on Android hardware.
-- CI workflow success is not claimed from configuration alone; see actual workflow runs separately.
+```shell
+dart format --output=none --set-exit-if-changed .
+flutter analyze --no-fatal-infos --no-fatal-warnings
+flutter test --coverage
+```
 
-## Manual Android demonstration checklist
+Use `git diff --check` for diff hygiene. Run required Drift code generation when the schema changes using the approved dependency setup. Run `flutter test integration_test -d <android-device-id>` once configured and record its results separately from unit and widget runs. Build the release APK when required and verify Android execution separately.
 
-Run on a connected Android phone or emulator after `flutter devices` identifies it:
+Final manual/integration priorities: first launch with $0 and first expense cancellation/confirmation, CRUD and type change with balance verification, category renaming, deactivation and reactivation, filters and independent summaries, currency/rate changes and restart, both charts, offline use and recovery. Use isolated test data. Confirm Android device/emulator availability and record its identity and relevant environment before making claims. Physical-device performance targets require suitable hardware, not emulator timing alone.
 
-1. Run `flutter run -d <android-device-id>` and complete the first-launch Welcome flow.
-2. Add an expense with amount, category, date, and note; verify Home shows it and the daily total changes.
-3. Add a future-dated expense and verify the confirmation dialog; cancel once, then confirm and verify it saves.
-4. Open Details, edit the expense, and verify the same record is updated rather than duplicated.
-5. Open Details, cancel a delete confirmation, then confirm deletion; verify the list and total update, including when deleting the final item.
-6. Apply and clear category/date filters; verify the filtered-empty and ordinary empty states.
-7. Review Dashboard totals and category breakdown for the current month.
-8. Create a custom category, use it for an expense, reassign linked expenses before deletion, and verify built-in categories cannot be deleted.
-9. Change theme and currency, force-stop and relaunch, and verify preferences and expense/category data persist.
-10. Capture genuine Home, Dashboard, and Add/Edit screenshots for the README/demonstration. Record the device, Android version, and any issues; do not substitute widget-test images for device screenshots.
+For each feature, record actual date/commit when available, environment, command, pass/fail/skipped result, test counts if reported, evidence reference and remaining gaps. Include failures and reruns; do not overwrite unrelated historical evidence or fabricate results. Update MVP.md status and REVIEW.md findings when relevant. CI after push is evidence only when its result is observed.
 
-## Known scope boundaries
+## 5. Task 2 verification record
 
-Category editing and the optional PRD §9 bonuses remain out of scope. See `PRD.md`, `MVP.md`, and `REVIEW.md` for the approved scope and readiness summary.
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Focused and regression tests | Not run | None recorded |
+| Drift/SQLite tests | Not run | None recorded |
+| Static analysis / formatting | Not run | None recorded |
+| CI | Not verified for Task 2 | None recorded |
+| Android integration / manual checks | Not run | None recorded |
+| Performance | Not measured | None recorded |
+| Release artifact / screenshots | Not verified | None recorded |
+
+Task 2 readiness remains unverified. Do not copy the previous phase's test count, APK, CI result or screenshots into this record as current evidence. See REVIEW.md for readiness.

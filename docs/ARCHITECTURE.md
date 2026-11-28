@@ -1,378 +1,450 @@
 # Violet Expense Tracker — Architecture and Implementation
 
-**Status:** MVP implementation completed; final verification and Android delivery checks are recorded in `QA.md`.
-**Scope:** Flutter mobile application for Android and iOS, running offline
-**Project:** Violet Expense Tracker — Offline Personal Expense Tracking Mobile Application
-**Authority order:** Approved [PRD](./PRD.md); Personal Expense Tracker requirements in the challenge PDF; accepted [ADRs](./DECISIONS.md); [design specification](./DESIGN.md); this architecture; remaining project documentation and repository configuration.
+**Scope:** Task 2 — offline Income & Cash Tracker (Flutter/Dart, Android and iOS).\
+**Status:** Approved target architecture; implementation and verification pending.\
+**Authority:** [PRD.md](PRD.md) v2.0.0 and [DECISIONS.md](DECISIONS.md) (ADR-017–032, applicable inherited rules, C-01–C-08). [DESIGN.md](DESIGN.md) defines presentation; [QA.md](QA.md) records verification. Companion documents must be aligned before implementation.
 
-This document records the implemented architecture. Deferred and unverified items are called out explicitly.
+This document describes how the approved contract is to be realized. It does not introduce new product or architectural decisions. The current Task 1 implementation still uses Flutter, GetX and Hive; preserve its architecture record in Git history. Earlier committed revisions are historical only. When inspecting the repository, distinguish actual implementation from the target below. Report a conflict with the PRD or active decisions rather than silently changing them.
 
-## 1. Architecture principles
+## 1. Architecture principles and baseline
 
-1. Keep the approved Flutter, GetX, and Hive choices.
-2. Keep screens focused on presentation and user input. Put product rules in controllers and persistence operations in services.
-3. Keep expense and category data on-device. Core features must not require a backend or network access.
-4. Use small, direct classes that the developer can explain. Add an abstraction only when it solves a real need.
-5. Treat the PRD as the functional contract, accepted ADRs as the technical decisions, and DESIGN.md as the user-interface reference.
-6. Clearly distinguish implemented scope from deferred features and validation gaps.
+- Keep Flutter/Dart and GetX for state, routing and dependency injection. Keep all core functionality offline; no backend, login, network exchange-rate service or cloud sync.
+- Use Drift with SQLite, a single initialized database connection and lightweight repository contracts. Do not introduce a competing state-management framework or unnecessary Clean Architecture layers.
+- Keep UI/input feedback, business rules, data access and storage separate. Preserve reusable widgets and existing Material 3 violet theme.
+- Store exact USD cents, derive balances and totals, and use database constraints as well as application validation. Do not treat the choice of SQLite or Drift alone as evidence of integrity or performance.
+- Apply reactive queries only where continuing updates are needed. Use GetX observables and targeted `Obx`; `GetBuilder` is not mandatory for Task 2.
+- Implement within the approved scope; Bank accounts, transfers, scheduled transactions, opening-balance correction and advanced reports remain deferred.
 
-## 2. Implemented `lib/` structure
+The existing checkout must be inspected before the cutover. The previously documented runtime uses Hive; this is a transition constraint, not an active target. No Task 2 implementation or verification is claimed.
 
-The existing folders are reused; no `app/` folder or new top-level source folder is planned.
+## 2. Layers, responsibilities and dependency direction
+
+```mermaid
+flowchart TD
+    V[Views and widgets] --> C[GetX controllers / application rules]
+    C --> R[Repository contracts]
+    C --> M[Domain models and money rules]
+    I[Drift repository implementations] -. implements .-> R
+    I --> D[DAOs / Drift queries]
+    D --> A[AppDatabase]
+    A --> S[(SQLite)]
+    B[GetX Bindings] -. injects .-> C
+    B -. connects contracts to implementations .-> I
+    B -. reuses initialized instance .-> A
+```
+
+Arrows show dependencies, not the direction of every data event. At runtime a controller calls a repository contract; dependency injection supplies the concrete Drift implementation. Database results return through the repository, not directly into views.
+
+| Component | Responsibility | Boundary |
+| --- | --- | --- |
+| Views and widgets | Render state, collect input, native field validation feedback, dialogs and navigation | No direct database queries or duplicated financial formulas |
+| GetX controllers | Application/business validation, operation coordination, projected balance, observable state, loading/error outcomes | Depend on repository contracts; no Drift tables, SQL or Hive APIs; no widget trees |
+| Domain models / money helpers | Storage-independent transaction, category, account and preference values; exact parsing and pure financial formulas | No widget, routing or database orchestration |
+| Repository contracts | Expose domain-level reads, writes, aggregates and streams | No generated Drift row types or storage-specific errors in public contract |
+| Drift repositories | Implement contracts, map persistence records, coordinate database operations and translate failures | No UI or independent product-policy changes |
+| DAOs / queries | Typed SQL CRUD, joins, filters, aggregates and watch queries | No screen logic |
+| AppDatabase | Connection, tables, constraints, schema versions and migrations | One shared initialized production connection |
+| Bindings | Register/inject dependencies and control lifetimes | No duplicate shared state owners |
+
+A repository interface makes persistence replaceable at the controller boundary, not automatically migration-free. Future storage changes may still require mapping changes, schema evolution and data migration.
+
+## 3. Source organization
+
+Reuse the existing `lib/` structure, widgets, naming conventions and routing patterns. The following is a logical target layout, not an assertion that these paths exist or a mandatory exact file/class inventory. Repository and database responsibilities are new; their final placement/names must be reviewed against the actual checkout during implementation.
 
 ```text
 lib/
-├── bindings/
-│   ├── app_binding.dart
-│   ├── category_binding.dart
-│   ├── expense_binding.dart
-│   ├── main_binding.dart
-│   ├── onboarding_binding.dart
-│   └── expense_form_binding.dart
-├── controllers/
-│   ├── category_controller.dart
-│   ├── expense_controller.dart
-│   ├── expense_form_controller.dart
-│   ├── main_navigation_controller.dart
-│   ├── onboarding_controller.dart
-│   └── settings_controller.dart
-├── models/
-│   ├── category.dart
-│   ├── category.g.dart
-│   ├── expense.dart
-│   └── expense.g.dart
-├── routes/
-│   ├── app_pages.dart
-│   └── app_routes.dart
-├── services/
-│   └── hive_service.dart
-├── utils/
-│   └── currency_formatter.dart
-├── views/
-│   ├── expense_form_view.dart
-│   ├── categories_view.dart
-│   ├── dashboard_view.dart
-│   ├── expense_details_view.dart
-│   ├── home_view.dart
-│   ├── main_navigation_view.dart
-│   ├── settings_view.dart
-│   └── welcome_view.dart
-├── widgets/
-│   ├── category_form_dialog.dart
-│   ├── category_icon.dart
-│   ├── category_reassignment_dialog.dart
-│   ├── expense_amount_field.dart
-│   ├── expense_category_selector.dart
-│   ├── expense_date_selector.dart
-│   ├── expense_form_actions.dart
-│   └── expense_note_field.dart
-└── main.dart
+  main.dart                 # bootstrap and initial route selection
+  bindings/                 # app-wide and route-scoped injection
+  controllers/              # transaction, form, category, financial,
+                            # settings, onboarding, navigation responsibilities
+  models/                   # domain Transaction, Category, Account, types
+  repositories/             # contracts and Drift implementations
+  database/                 # AppDatabase, tables, DAOs, generated code
+  routes/                   # named routes and GetPage entries
+  utils/                    # centralized exact money/date/formatting helpers
+  views/                    # Welcome, shell, Home, Transactions, Categories,
+                            # Settings, Transaction Details, shared Add/Edit
+  widgets/                  # reusable fields, category icons, dialogs, cards
+  services/                 # reuse only if justified by actual responsibilities;
+                            # HiveService is not a target persistence dependency
+ test/                      # unit, database and widget tests
+ integration_test/          # final QA: critical complete app journeys
+ docs/                      # current engineering contract and evidence
 ```
 
-The Home expense row, date-group sections, filter dialog, and several state messages are private view components. `CategoryIcon` centralizes icon-key rendering; a separate icon mapper and shared date formatter were not needed.
+The `repositories/` and `database/` directory names are illustrative organization, not extra approved layers. Do not create unused scaffolding or remove legacy source before the relevant cutover is verified. Exact controller splits, file names and method signatures belong to the feature plan (ADR-029). Maintain buildability and relevant regression coverage during incremental changes. Do not commit or push without authorization.
 
-## 3. Folder and layer responsibilities
+## 4. Domain model and logical relational schema
 
-| Folder or file | Implemented responsibility |
+### 4.1 Entity-relationship diagram (approved logical schema)
+
+```mermaid
+erDiagram
+    ACCOUNT ||--o{ TRANSACTION : contains
+    CATEGORY ||--o{ TRANSACTION : classifies
+    ACCOUNT {
+        string id PK
+        string name
+        string type
+        int openingBalanceCents
+    }
+    CATEGORY {
+        string id PK
+        string name
+        string type
+        string iconKey
+        bool isDefault
+        bool isActive
+    }
+    TRANSACTION {
+        string id PK
+        int amountCents
+        string type
+        string accountId FK
+        string categoryId FK
+        date date
+        string note "optional"
+    }
+    SETTINGS {
+        string key PK
+        value value
+    }
+```
+
+The ERD is logical, not executable SQL. `string`, `date`, `bool`, and `value` describe domain concepts; actual SQLite encodings, Drift generated classes and key representations are defined in the database feature plan. Settings is independent; no fabricated foreign key is needed. `TRANSACTION` denotes the unified movement entity, not a prescribed SQL identifier. Category type compatibility also requires the composite FK described below; the single category relationship in the ERD represents the same association.
+
+### 4.2 Entity responsibilities
+
+| Entity | Logical attributes and rules |
 | --- | --- |
-| `models/` | Plain application data structures and Hive model definitions. `Expense` and `Category` have generated Hive adapters. Models do not contain screen widgets or database orchestration. |
-| `controllers/` | GetX controllers for application state and product rules. Controllers expose reactive state, validate operations, coordinate services, and provide derived values to views. `OnboardingController` persists completion of the first-launch Welcome flow. Controllers do not build widget trees or perform direct box access. |
-| `views/` | Complete screens: Welcome, the main navigation shell, Home / Expenses, Dashboard, Categories, Settings, Add Expense, Edit Expense, and Expense Details. Views render controller state, collect input, and call controller methods. |
-| `widgets/` | Reusable amount/category/date/note/action form controls, category icon, category creation dialog, and category reassignment dialog. Expense deletion confirmation is presented from Details; no separate expense action-menu flow exists. Widgets do not own persistence or duplicate business rules. |
-| `services/` | Technical operations. `HiveService` initializes Hive, opens typed boxes, and provides explicit local read/write methods for expenses, categories, settings, and the onboarding flag. It does not decide which screen is selected or render UI. |
-| `bindings/` | GetX dependency registration. The app binding registers initialized app-wide dependencies with `Get.put`; route bindings register screen-scoped controllers with `Get.lazyPut`. |
-| `routes/` | Route-name constants and the `GetPage` route table, including each route's view and binding. |
-| `utils/` | `CurrencyFormatter` is a stateless display-formatting helper. Category icon rendering is centralized in the reusable `CategoryIcon` widget. Keep business decisions in controllers and avoid using this folder as a general dumping ground. |
-| `main.dart` | Application entry point. It initializes Flutter and Hive, loads settings needed for the first frame, registers global dependencies, and starts `GetMaterialApp`. It should not contain feature screens or expense business logic. |
+| Account | `id`, `name`, `type`, `openingBalanceCents`. One default Cash account in Task 2. Opening balance is initialized once, non-negative, exact USD cents, within the individual amount limit. No stored current balance. |
+| Category | `id`, `name`, `type` (income/expense), `iconKey`, `isDefault`, `isActive`. Stable identity; normalized name unique within type, including inactive records. |
+| Transaction | `id`, `amountCents`, `type` (income/expense), `accountId`, `categoryId`, `date`, optional `note`. Positive exact cents; type determines financial direction. Preserve ID/account on edits. |
+| Settings | Logical key/value preferences for theme, reporting currency, exact manual exchange rate and onboarding completion. No assumed market rate. Actual representation follows ADR-027; do not carry over obsolete Hive symbol-only keys as the target contract. |
 
-### How the layers communicate
+A transaction belongs to exactly one account and one category; an account/category may have zero or many transactions. There is no separate Income or Expense table, persisted balance/totals table, category snapshot, debt table or transfer table. Opening balance is not a transaction and never appears in normal history or monthly net.
+
+### 4.3 Integrity and constraints
+
+| Invariant | Enforcement |
+| --- | --- |
+| Identity and required values | Primary keys; NOT NULL for required fields; nullable note; required foreign keys for account/category. |
+| Monetary storage | SQLite INTEGER and Dart int for authoritative cents; ensure integer-valued data and checks for positive transaction amounts / non-negative opening balance, bounded by 99,999,999,999 cents per individual input. Application validates exact parsing before write. |
+| Valid type | Constrain transaction/category types to income or expense; Cash is the supported account type in this scope. |
+| Matching category | Composite FK from `(categoryId, type)` to category `(id, type)`, with a corresponding unique parent key; also validate at application level. Update type and category together in one record change. |
+| Referential integrity | Enable SQLite foreign-key enforcement for the connection. Restrict referenced account/category deletion; no cascading deletion of historical transactions. |
+| Unique category name | Trim and apply consistent case-insensitive normalization; enforce uniqueness by type across active and inactive records in the database and application. Exact normalization representation/constraint implementation to be reviewed and tested, not delegated to inconsistent UI-only checks. |
+| Category lifecycle | Only active custom categories can be renamed. Default categories are protected from rename and deactivation. New assignment requires an active matching category. A transaction edit can keep its own inactive category under the approved rule. Do not use a blanket active-only FK/constraint that invalidates historical records. |
+| Local date and note | Application rejects future local calendar dates, defaults to today and limits optional notes to 200 characters. Category names are non-empty and at most 30 characters. |
+| Cash initialization | Initialize once and persist onboarding completion atomically; no duplicate account and no reset on relaunch. |
+
+`isActive` governs new selections, not whether a historical transaction exists. Negative **current** balances are valid; no non-negative-current-balance constraint or hard insufficient-funds check. Checks must be compatible with the approved warning/confirmation rule.
+
+Physical schema generation, SQLite encodings, version number, normalized-name implementation and index definitions are reviewed in the database milestone, as specified by ADR-027/031. Do not infer additional entities or business rules from these technical choices.
+
+### 4.4 Default records and identity
+
+- Expense defaults: Food (`food`), Transport (`transport`), Bills (`bills`), Shopping (`shopping`); preserve these established IDs.
+- Income defaults: Salary, Freelance, Sales, Gift, Other. Use stable seed identities; exact new IDs/icons are implementation details, not invented requirements here.
+- Seed defaults idempotently; do not replace existing records or create duplicates on startup. Protect defaults from rename and deactivation.
+- Generate a new identity only for a genuinely new record (the existing project uses `uuid` for custom categories and expenses). Editing a transaction retains its ID. Reactivating a category retains its original ID, name and icon.
+
+## 5. Repository contracts, dependency injection and state ownership
+
+### 5.1 Contract capabilities (not fixed method signatures)
+
+| Responsibility | One-time operations (`Future`) | Reactive operations (`Stream`) |
+| --- | --- | --- |
+| Transactions | Find by ID, load existing values for edit/delete, create/update/delete, obtain current validation snapshot | History with type/category/date filters; required financial aggregates |
+| Categories | Validate/find, create or reactivate, rename active custom, deactivate | Active categories by type; history/filter categories including inactive with historical records |
+| Account / initialization | Read initialized Cash, confirm opening balance and persist onboarding state atomically | Account/financial data as needed by the shared balance state |
+| Settings | Load and persist theme, currency and rate | Use GetX preference observables; no compulsory database stream for every preference |
+
+These are capabilities and logical responsibility groups. They do not prescribe a repository per table, identical DAO/repository APIs, or a specific number of interfaces. Aggregate queries may belong with the transaction/financial repository according to the feature plan. Multi-table atomic initialization must remain within one database operation boundary rather than separate independently committed writes. Repositories return domain data and explicit application outcomes. Read-missing is distinct from a storage error; successful writes are not reported until persistence succeeds.
+
+### 5.2 DI lifecycle (retained GetX rules)
+
+1. `main.dart` initializes Flutter and the shared AppDatabase; prepares repositories, loads SQLite settings and initialization state before selecting the initial route.
+2. `AppBinding` registers the same initialized app-wide dependencies once with `Get.put`, including shared database/repository implementations and preloaded `SettingsController`. Do not initialize another database in a controller or binding.
+3. Route Bindings use `Get.lazyPut` for route-scoped controllers. Constructor injection supplies required contracts; `Get.find` is used at the assembly boundary rather than hidden throughout business logic.
+4. Main-shell controllers remain available while Home, Transactions, Categories and Settings need their shared state. Details resolves the existing appropriate controller; do not create a second owner of transaction data merely because a route opens.
+5. Add/Edit receives fresh route-local state for each entry. Load edit values by stable transaction ID; distinguish missing from failure. Dispose temporary controllers, text controllers, workers and subscriptions on teardown. Do not use permanent form state or rely on `fenix` recreation to retain drafts.
+
+### 5.3 Application state
+
+| Logical owner | State and responsibility |
+| --- | --- |
+| Transaction/history controller | History subscription, applied filters, CRUD coordination, operation/loading/error state; use current persisted record for edit/delete. |
+| Financial summary responsibility | Lifetime income/expense aggregates, opening balance, monthly totals, derived current balance/net. Shared application state independent of history filters. |
+| Category controller | Active typed lists, filter availability, creation, reactivation, renaming, deactivation and validation. No bulk reassignment. |
+| Form controller / native form | Transient input, selected type/category/date, edit loading, validation and save outcomes. Changing type clears incompatible category. |
+| SettingsController | App-wide single owner of `Rx<ThemeMode>`, reporting currency and rate; persist before applying, retain previous preferences on failure. |
+| Onboarding controller | Confirm opening balance, coordinate atomic initialization and retry; navigate only on success. |
+| Main navigation | Selected tab, not financial persistence. |
+
+The table describes responsibilities, not a mandate for separate controllers per row. Keep existing conventions and avoid duplicate subscriptions or state owners. Flutter `Form`/validators handle local field feedback; transient UI drafts may use local widget state. GetX observables and targeted `Obx` handle reactive application state. `GetBuilder`/`update()` are not required; Drift does not replace GetX or native form validation.
+
+## 6. Startup, SQLite lifecycle and persistence
+
+```mermaid
+flowchart TD
+    A[Launch / initialize Flutter] --> B[Open shared versioned SQLite database via Drift]
+    B --> C[Enable integrity constraints and ensure defaults idempotently]
+    C --> D[Read saved settings and SQLite initialization state]
+    D --> E{Cash initialized and onboarding complete?}
+    E -->|Yes| H[Reuse saved account and open main shell]
+    E -->|First use| F[Welcome: USD opening balance prefilled 0.00]
+    F --> G[Validate and explicitly confirm]
+    G --> I[Atomic Cash initialization and onboarding completion]
+    I -->|Success| H
+    I -->|Failure| J[Preserve input and show retryable error]
+    J --> F
+```
+
+Database opening/read failure is an explicit recoverable error, not proof of a fresh install. Initialization must distinguish missing state from failure; do not reset a saved opening balance to recover an error. If startup finds inconsistent state, do not navigate as though initialization succeeded or overwrite an existing account. Recovery must preserve already saved data and respect the atomic initialization contract.
+
+- **No Hive-to-SQLite migration or import.** Existing Hive records are confirmed development test data (C-05). Start a fresh SQLite database. Do not use the legacy Hive completion flag to bypass SQLite Cash initialization. No automatic deletion of old Hive files is authorized or needed. Old Hive records/preferences are not imported.
+- Opening balance is prefilled `$0.00`; explicitly confirm zero or a valid non-negative USD amount. After initialization, it remains unchanged in Task 2. No correction/adjustment flow.
+- Seed categories idempotently. Initialize the Cash account and onboarding-completion setting as one atomic unit on confirmation. Failure must not leave partial completion or a duplicate account on retry.
+- Retain the saved theme and valid reporting preferences across subsequent SQLite launches. Initial defaults are Light and USD. Apply saved theme before the first screen using `GetMaterialApp`; on successful changes use `Get.changeThemeMode`.
+- Use versioned SQLite schema support. Future SQLite schema changes affecting real data require an explicit safe upgrade and migration tests. This is distinct from the rejected Hive import for Task 2.
+- No destructive fallback, automatic database reset or fabricated migration evidence.
+
+## 7. Financial calculations, validation and precision
+
+### 7.1 Authoritative representation (ADR-018 / C-03)
+
+Use integer USD cents for transaction amounts, opening balance, sums and financial formulas. Parse the USD input from its text representation without a binary floating-point money intermediate. At most two fractional digits; reject malformed, non-finite, excessive-precision or out-of-range values rather than silently rounding. An individual transaction is 1 to 99,999,999,999 cents inclusive; an opening balance is 0 to the same maximum. Display USD with two decimal digits. The individual-input maximum is not an aggregate balance limit.
+
+Integer cents and exact Decimal can both be accurate at the required scale; native Dart integer and SQLite INTEGER/SUM support motivate the approved choice. Checked arithmetic is necessary even for integers. Handle SQL aggregate overflow explicitly, check projected balance/aggregate ranges and conversion intermediates before producing an invalid result or persisting an unsupported financial operation. Do not fall back to `REAL`/floating sums for authoritative calculations. Implementation must demonstrate range safety, including intermediate calculations, rather than assume the input cap alone is enough. Exact safe arithmetic implementation is reviewed in the money/database feature.
+
+### 7.2 SQL aggregates and Dart formulas (ADR-028)
+
+Use filtered SQL integer aggregation through Drift for Home: lifetime income and expenses by Cash account, and income/expenses in the current local calendar month. Return the aggregate values, not all movement rows solely for totals. Empty sums are zero; query errors are not zero. Monthly expense distribution uses category identity/label through the relationship, including inactive categories with movements, in final reporting.
 
 ```text
-View -> GetX controller -> HiveService -> Hive
-  ^              |
-  +-- Obx / GetBuilder observes controller state
+signedEffect(transaction) = +amountCents for income
+                          = -amountCents for expense
+
+currentBalance = openingBalanceCents + lifetimeIncomeCents - lifetimeExpenseCents
+monthlyNet = monthlyIncomeCents - monthlyExpenseCents
+projectedBalance = currentBalance - oldSignedEffect + newSignedEffect
+
+showDeficitWarning = projectedBalance < 0 AND projectedBalance < currentBalance
 ```
 
-Views do not read Hive directly. Controllers do not contain widget layout. `HiveService` handles persistence but does not make product decisions. Bindings connect controllers to their required services. This separation keeps UI changes, business rules, and storage changes understandable and independently testable.
+For add, old effect = 0. For delete, new effect = 0. For edit, reverse the old persisted effect then apply the proposed effect, even when changing type. No additional transaction is created for the reversal. All formula inputs use USD cents, not rounded display equivalents. The opening balance is excluded from monthly income and net. History filters do not change Home totals or charts.
 
-## 4. Models and persistence boundary
+Use consistent local calendar day/month boundaries for grouping, inclusive date-range filters and current-month queries; the effective stored transaction date determines membership, not creation time or edit time. Refresh/rebind month-dependent queries when the month changes, including returning to the app after a month boundary. Exact date encoding and refresh mechanics are implementation details; test boundaries.
 
-The Expense and Category Hive schemas below are approved by ADR-014. Once data is persisted, type IDs and field indexes become part of the local storage format and must not be changed or reused casually.
+### 7.3 Add / edit / delete flow (ADR-020/021)
 
-| Model | Approved Hive type ID | Approved Hive fields (`@HiveField` index) |
+```mermaid
+flowchart TD
+    A[Collect add/edit input or request delete] --> B[Validate business rules and read current persisted state]
+    B --> C{Valid and available?}
+    C -->|No| X[Show validation / not-found / retryable error]
+    C -->|Yes| D[Calculate checked projected balance]
+    D --> E{Creates or worsens negative balance?}
+    E -->|Yes| F[Get.dialog: deficit warning and confirmation]
+    E -->|No| G[Ordinary deletion confirmation if deleting]
+    F -->|Cancel| N[No database write]
+    G -->|Cancel| N
+    F -->|Confirm| H[Confirmed mutation]
+    G -->|Confirm or no dialog needed| H
+    H --> I[Revalidate relevant current state and persist atomically]
+    I -->|Failed| J[Retain input/state; report error]
+    I -->|Succeeded| K[Drift streams emit updated data]
+    K --> L[Controllers update observable state and UI]
+```
+
+Deletion always requires confirmation; a deficit warning may be combined with that confirmation if the consequences are clear. Dialog arrangement belongs to the approved behavior in DESIGN.md. The controller/application layer computes whether a warning is required; presentation uses `Get.dialog` to obtain explicit confirmation. Do not keep a database transaction open while waiting for user input. Protect against duplicate submissions and stale previews: before committing, revalidate the relevant persisted state and financial effect; if the warning being confirmed no longer represents the operation, require appropriate confirmation again. These are correctness safeguards for the already approved confirmation and atomicity rules, not a new feature. No hidden writes on preview or cancellation.
+
+| Operation | Persistence effect |
+| --- | --- |
+| Add | One new transaction with stable new ID and active compatible category, after validation/confirmation. |
+| Edit | One update of the existing ID and Cash account, with amount/type/category/date/note; validate category and projected effect. |
+| Delete | Permanently remove the selected transaction after confirmation; use old persisted effect for projection. |
+
+After success, derive actual state from persisted records and reactive aggregates. Preview values are not independently persisted or treated as a successful balance update. On failure, preserve existing record(s), form/Details state and retry path; never give false success feedback.
+
+### 7.4 Required example: first expense without money
+
+| Step | Authoritative current balance | Expected behavior |
 | --- | ---: | --- |
-| `Expense` | `0` | `id` (0, UUID string), `amount` (1, `double`), `categoryId` (2, UUID string), `date` (3, `DateTime`), `note` (4, nullable `String`) |
-| `Category` | `1` | `id` (0, stable built-in ID or custom UUID string), `name` (1, `String`), `iconKey` (2, stable `String`), `isDefault` (3, `bool`) |
+| Confirm opening $0.00 | 0 cents | Cash initialized; no history transaction |
+| Enter $50.00 expense | 0 cents | Projected -5,000 cents; show warning |
+| Cancel | 0 cents | No transaction written |
+| Retry and confirm | -5,000 cents | Expense saved; negative balance permitted |
+| Later add $200.00 income | 15,000 cents | Income saved; balance improves |
 
-`uuid` creates each Expense and custom Category ID once. The four built-in Category IDs are the stable lowercase identifiers approved by ADR-015. Each ID is stored in the model and used as the Hive box key. Editing an expense updates the value under the same ID; it must not create a replacement ID. Expenses refer to categories by `categoryId`, never by category name. Category rename is not in the approved product scope; if later approved, change only the name and preserve the category ID so existing references remain valid.
+Opening balance stays 0 cents throughout. No preceding income or positive balance is required. Other cases: opening $100 and expense $60 yields $40; editing that expense into a $60 income yields $160 with the same ID. Opening $100 plus $700 income minus $150 expenses yields $650 balance and $550 monthly net if both movements are in the current month. A balance-improving or neutral change does not require a deficit warning even when the balance remains negative. Ordinary deletion confirmation still applies.
 
-**Approved box names and settings keys:** `expenses` (`Box<Expense>`), `categories` (`Box<Category>`), and `settings` (`Box<dynamic>`). Settings keys are `themeMode`, `currencySymbol`, and `onboardingCompleted`; see ADR-016.
+## 8. Reactive retrieval, history and category lifecycle
 
-`hive_generator` generates `ExpenseAdapter` and `CategoryAdapter` from `@HiveType` / `@HiveField` annotations. `HiveService.initialize()` initializes the Hive Flutter path, registers both generated adapters exactly once, opens the typed expense/category boxes and the settings box, and seeds missing built-in categories without overwriting existing records. Hive 2.2.3's registered built-in adapters use type IDs 16–18. Do not access boxes directly from views or controllers.
+### 8.1 Reactive data flow (ADR-030)
 
-The initial category persistence implementation seeds only missing built-in IDs and preserves all existing category records; it does not migrate or rewrite existing expense references. Before a future persisted schema change, retain type IDs and existing field indexes; add new fields at unused indexes and assess read defaults or a migration only if the actual change requires one.
-
-`HiveService` ensures the four required built-in categories (Food, Transport, Bills, Shopping) are present when local category data is initialized. Their stable IDs are `food`, `transport`, `bills`, and `shopping`, matching ADR-015 and existing expense references. `CategoryController` protects these built-ins from deletion. `uuid` generates unique identifiers for newly created expense and custom category records.
-
-## 5. Controllers and state ownership
-
-- **`ExpenseController`**: Owns the reactive expense collection, load/write error state, expense CRUD, date-descending history, applied category/date filters, and current-calendar-month calculations. Filters combine category IDs and inclusive local calendar dates. Store only persisted records through `HiveService`. An update changes the existing expense under its original UUID; it never replaces the ID.
-- **`CategoryController` (implemented)**: Owns the reactive category collection, initial-load status, default-category protection, custom-category validation (case-insensitive uniqueness and 30-character limit), creation, and deletion/reassignment rules. Category editing remains deferred. It coordinates category reassignment with `ExpenseController`; it does not edit expense records directly.
-- **`SettingsController`**: App-wide controller and single source of app preference state. It owns reactive `Rx<ThemeMode>` and currency-symbol values, defaults to Light/USD, loads/saves them through `HiveService`, persists `ThemeMode.name`, and never converts expense amounts. It applies a selection only after its write succeeds.
-- **`OnboardingController`**: Route-scoped controller used by Welcome. It persists the onboarding-completed flag through the initialized `HiveService` after Get Started. On failure it leaves the flag incomplete, exposes a retryable error, and does not navigate.
-- **`ExpenseFormController` (implemented)**: Owns temporary Add/Edit values and reactive loading, saving, not-found, error, and field-validation state. Edit mode loads through `ExpenseController`, distinguishes a missing expense from a load failure, and can retry. It validates a positive finite amount, a selected category, and the 200-character note limit, then delegates persistence to `ExpenseController` while preserving the original ID. `submit` reports success, failure, or `confirmationRequired`; for a future date the UI presents the ADR-007 dialog and retries with explicit confirmation. The controller does not show dialogs or access Hive.
-- **`MainNavigationController`**: Holds the selected bottom-navigation destination for the main shell. This is local UI state, not persisted product data.
-
-### GetX state approach
-
-- Use `.obs` for shared application state such as expenses, categories, filters, theme, and currency. Views that render these values use small `Obx` regions so only dependent UI rebuilds.
-- Use local widget state for transient dialog drafts and save spinners; the shared main-shell tab uses a small `RxInt` controller. No additional state-management package is used.
-- Do not wrap a whole screen in `Obx` when only a small portion needs to react.
-- `GetMaterialApp` defines both `theme` and `darkTheme`; its initial `themeMode` is read from the already-loaded `SettingsController`. On change, the controller persists the `ThemeMode.name` first and calls `Get.changeThemeMode(mode)` only after a successful write. A failed preference write keeps the previous selection and reports an error.
-- `CurrencyFormatter` is stateless: it accepts the amount and selected currency symbol as arguments and formats those values. It does not read a controller, call `Get.find`, or access application state.
-- Controllers report operation results explicitly. The Add/Edit form uses a Material `ScaffoldMessenger` snackbar after a successful write and an inline error message after a failed write; it does not show success or navigate away on failure. Confirmation/reassignment flows use dialogs where appropriate.
-
-### Category reassignment coordination
-
-When a custom category has linked expenses, the category controller requires a valid destination and delegates matching expense updates to `ExpenseController.reassignExpenses(sourceCategoryId, destinationCategoryId)`. The source category remains until all reassignment writes succeed. If reassignment fails partway through, keep the source category, report the error, and let the user retry; the retry reloads expenses and resumes for those still using the source ID. This is resumable, not transactional rollback. `HiveService.deleteCategory` rejects deletion while any stored expense still references the source category.
-
-## 6. Routes and bindings
-
-`app_routes.dart` defines route-name constants. `app_pages.dart` defines named `GetPage` entries with the matching view and binding.
-
-`/home` hosts the main navigation shell. `MainBinding` registers the navigation, expense, and category controllers while reusing the app-wide `HiveService`. The `/expense/add` and `/expense/edit` routes use a shared `ExpenseFormView` and `ExpenseFormBinding`; each entry gets a fresh form controller. Details uses the existing shell-owned `ExpenseController`.
-
-| Route | View | Binding / behavior |
-| --- | --- | --- |
-| `/welcome` | `WelcomeView` | `OnboardingBinding` lazily registers `OnboardingController`. Get Started persists completion before navigating to the main shell. This route is selected only when the Hive onboarding flag is incomplete. |
-| `/home` | `MainNavigationView` | `MainBinding` lazily registers the navigation, expense, and category controllers. The shell contains Home, Dashboard, Categories, and Settings. |
-| `/expense/details` | `ExpenseDetailsView` | Receives an expense ID as route arguments and uses the existing MainBinding-owned `ExpenseController` (for example, through `GetView<ExpenseController>`). It does not register a duplicate controller. Missing records render the explicit not-found state. |
-| `/expense/add` | `ExpenseFormView` | `ExpenseFormBinding` creates a fresh `ExpenseFormController` in create mode with empty inputs and the PRD default date. |
-| `/expense/edit` | `ExpenseFormView` | `ExpenseFormBinding` creates a fresh `ExpenseFormController` in edit mode with the selected expense ID passed as a string route argument. The controller loads that expense from `ExpenseController`. |
-
-The bottom-navigation destinations are child views of the main shell rather than four independent full-screen routes. This keeps the navigation bar in one place and allows the selected tab state to be retained. Expense Details and Add/Edit Expense are named routes without the main tab bar. Tapping a Home expense opens Details; Edit opens the existing prefilled form, and Delete uses a confirmation dialog before permanently deleting the expense. Filter, category creation, deletion confirmation, and category reassignment are transient dialogs/sheets, not persistent top-level routes. Do not implement the prototype's expense action dialog as the target Home interaction.
-
-### Dependency injection lifecycle
-
-1. `main.dart` initializes Hive, loads saved settings and onboarding state, and chooses Welcome or `/home` before starting the first screen.
-2. `AppBinding` registers those same initialized/preloaded instances of `HiveService` and `SettingsController` exactly once with `Get.put`, consistent with ADR-003. It does not initialize Hive, reload settings, or construct duplicates.
-3. `OnboardingBinding` uses `Get.lazyPut` for `OnboardingController`, supplying the same registered `HiveService`. It is created only when the Welcome route is opened.
-4. `MainBinding` uses `Get.lazyPut` for `ExpenseController`, `CategoryController`, and `MainNavigationController`. It supplies the existing `HiveService` and `ExpenseController` to the feature controllers. Details opens over the still-active `/home` shell and resolves that same `ExpenseController`; do not register a duplicate controller.
-5. `ExpenseFormBinding` uses non-permanent `Get.lazyPut` for a new `ExpenseFormController` on each Add or Edit route entry, supplying the already registered `ExpenseController` through `Get.find`. Do not set `fenix: true` for this temporary controller. The view gets its controller from the binding; views do not construct storage services.
-
-`Get.find` should be used in bindings to resolve dependencies, not scattered throughout business logic. Constructor parameters make each controller's required services/controllers explicit.
-
-### Expense form initialization and disposal
-
-- On `/expense/add`, the binding passes create mode. The controller starts with no amount, category, or note and uses today's date, then owns only the transient values for that form operation.
-- On `/expense/edit`, the binding passes edit mode and the expense ID. The controller loads the matching record through `ExpenseController` and populates the fields. If the ID is invalid or the record is unavailable, show an explicit failure instead of silently displaying an empty Add form.
-- Add and Edit route entries each receive a fresh, route-scoped controller. Do not reuse a permanent controller or persist unfinished form values. `ExpenseFormView` owns and disposes its amount/note `TextEditingController`s and GetX workers; the controller owns only reactive form values. When the route is removed, GetX disposes the route-scoped controller. Opening a later form operation must start with its own clean Add state or data loaded for its own Edit ID.
-- `ExpenseCategorySelector` observes `CategoryController`, so both built-in and custom categories are selectable. It displays the persisted stable IDs and never writes category data itself.
-
-## 7. Application data flows
-
-### A. Startup
-
-```text
-main.dart
-  -> HiveService.initialize() once
-       -> Hive.initFlutter() initializes the Flutter binding and Hive path
-       -> Hive.registerAdapter(ExpenseAdapter())
-       -> Hive.registerAdapter(CategoryAdapter())
-       -> open Box<Expense>("expenses")
-       -> open Box<Category>("categories") and seed missing built-in IDs
-       -> open Box<dynamic>("settings")
-  -> construct SettingsController with that HiveService and load saved theme/currency
-  -> read onboardingCompleted from the same Hive settings storage
-  -> runApp(GetMaterialApp(
-       initialBinding: AppBinding(the same HiveService, the same loaded SettingsController),
-       initialRoute: onboardingCompleted ? Routes.home : Routes.welcome,
-       theme: lightTheme,
-       darkTheme: darkTheme,
-       themeMode: loaded SettingsController.themeMode.value,
-     ))
-  -> AppBinding registers each supplied global instance once with Get.put
-  -> GetPage selects a route and runs its binding
-  -> binding registers route controllers with Get.lazyPut
-  -> view renders
+```mermaid
+sequenceDiagram
+    participant V as View
+    participant C as GetX controller
+    participant R as Repository contract / implementation
+    participant D as Drift DAO / AppDatabase
+    V->>C: Subscribe/render feature state
+    C->>R: Request watched query
+    R->>D: watch()
+    D-->>R: Initial query result
+    R-->>C: Stream of domain result
+    C-->>V: Rx state / targeted Obx rebuild
+    V->>C: Confirm valid mutation
+    C->>R: Persist operation (Future)
+    R->>D: Atomic write
+    D-->>R: Committed result
+    R-->>C: Successful outcome
+    D-->>R: Updated watched result
+    R-->>C: Stream update
+    C-->>V: Updated observable state
 ```
 
-Do not initialize Hive again in `AppBinding`, register the same global a second time, or reload the preferences there. At runtime, `SettingsController` updates its owned `Rx<ThemeMode>`, persists the selected mode through the same `HiveService`, and calls `Get.changeThemeMode(mode)`. The GetMaterialApp configuration uses the saved mode for its initial theme; no extra root-level reactive theme owner is introduced. Hive initialization and category seeding happen once before `runApp`; `AppBinding` only registers the supplied instances.
+The sequence is conceptual; do not depend on a specific event delivery order between the write Future and the stream emission. Only committed state may appear as successful persisted data. Drift observes relevant database changes and reruns watched queries when appropriate; GetX observes controller state and updates UI. A relevant table change may cause a query to rerun even if the final result is unchanged. Avoid duplicate watches, redundant manual reloads and stale subscriptions. Dispose subscriptions on owner teardown; replace obsolete filtered queries safely. `get()` is for one-time reads, including validation and startup. Rate/currency changes reformat existing values, not rewrite transactions or requery them solely for display conversion.
 
-On the first launch, the initial route is Welcome. `OnboardingController` writes the completion flag through the registered `HiveService` before navigating to `/home`. On later launches, `main.dart` selects `/home` directly.
+### 8.2 History query and display
 
-### B. Adding an expense
+- Use the Cash account's unified transactions. Join category information by stable ID and matching type; do not exclude inactive categories from historical rows.
+- Apply All/Income/Expense, selected category IDs and inclusive local date range together. Category choices respect the selected type; historical filters include inactive categories with recorded movements.
+- Sort newest first by transaction date, group by local day. Separate daily income and expense totals are derived from the matching filtered records (C-08), not a single daily net. Use checked integer arithmetic; never sum rounded LBP display lines.
+- Preserve first-time empty, filtered-empty, loading and retryable error states. Distinguish genuinely empty data from a failed query. Render history with lazy list construction and targeted reactive regions.
+- Home financial summaries and charts use their own query scope, independent of history filters. Do not share filtered history totals as the Home source of truth.
 
-```text
-ExpenseFormView (create mode)
-  -> ExpenseFormController validates amount, category, date, and note
-  -> ExpenseController.addExpense(...)
-  -> HiveService writes Expense to Hive
-  -> ExpenseController updates its reactive collection
-  -> Obx rebuilds affected Home and Dashboard regions
-  -> show the success snackbar and return to Home only after persistence succeeds
-```
+### 8.3 Category lifecycle (ADR-017/019, C-07)
 
-The form controller owns temporary input state. The expense controller enforces expense rules and updates application state. The service performs the Hive write. Future-date confirmation happens before committing a future-dated expense (FR-05 / ADR-007). If persistence fails, the form remains open with its values intact, displays an error, and allows retry; it does not show success or navigate away (FR-35 / ADR-012).
-
-### C. Displaying expenses
-
-```text
-Hive expense box
-  -> HiveService reads Expense records
-  -> ExpenseController loads and sorts by date descending
-  -> controller applies any active category/date filters
-  -> Obx renders Home list and empty states
-```
-
-The first-time empty state and filtered-empty state are distinct product states (FR-12 / FR-13). They are rendered by the view based on controller state; they are not synthetic expense records.
-
-The task PDF also asks for loading states. Controllers expose initial-load status so views can distinguish loading from an empty collection. The exact loading appearance is not specified by the source documents and should follow the approved visual language without obscuring empty-state messaging.
-
-### D. Dependency injection
-
-```text
-main.dart initializes Hive
-  -> AppBinding: Get.put(HiveService, SettingsController)
-  -> /welcome GetPage when onboarding is incomplete:
-       OnboardingBinding uses Get.lazyPut(OnboardingController)
-  -> /home GetPage: MainBinding uses Get.lazyPut(...)
-       -> ExpenseController(HiveService)
-       -> CategoryController(HiveService)
-       -> MainNavigationController()
-  -> /expense/add or /expense/edit GetPage:
-       ExpenseFormBinding uses Get.lazyPut(ExpenseFormController)
-  -> /expense/details GetPage:
-       ExpenseDetailsView uses the retained MainBinding-owned ExpenseController
-```
-
-Services and shared settings live for the app session. Feature controllers are registered by route bindings and follow GetX route lifecycle rules. A controller obtains dependencies from constructor arguments supplied by its binding, not by opening Hive itself.
-
-### E. Dashboard calculations
-
-```text
-ExpenseController reactive expenses
-  -> select records whose date is in the current calendar month
-  -> calculate monthly total
-  -> group amounts by categoryId
-  -> combine category names/icons from CategoryController
-  -> DashboardView renders total, fl_chart pie chart, and category breakdown
-```
-
-Monthly totals and category distribution are derived from locally stored expenses in Dart, in line with ADR-001. `fl_chart` displays the result; it is not the source of the data. Empty current-month data must render the PRD-required empty state instead of an empty/blank chart. Reactive expense changes refresh the derived values (FR-14 through FR-17).
-
-### F. Viewing, editing, and deleting an expense
-
-```text
-Home expense tap
-  -> /expense/details with expense ID
-  -> ExpenseDetailsView reads the record from ExpenseController
-       -> if missing: show not-found state and Home action
-       -> if Hive lookup fails: show an error distinct from not-found and allow retry
-       -> Edit: open /expense/edit with ID; form is prefilled
-       -> Delete: confirm permanent deletion -> ExpenseController.deleteExpense(...)
-            -> HiveService deletes record permanently
-            -> only on successful write: ExpenseController updates reactive expenses
-            -> Home and Dashboard update
-            -> show success and return Home
-```
-
-If a Hive lookup fails, show an explicit error distinct from the not-found state and allow retry. If a create, edit, or delete write fails, preserve the current form or Details screen and its data, show an error, and allow retry. Do not report success or navigate away as though the write succeeded (FR-34–FR-35 / ADR-012). Successful edit follows the existing PRD form flow back to Home.
-
-### G. First-launch onboarding
-
-```text
-main.dart reads onboardingCompleted from Hive before runApp
-  -> false: /welcome -> OnboardingController persists true -> /home
-  -> true: /home directly
-```
-
-The flag is stored in the `settings` box through `HiveService`; no separate model or backend is used (FR-32 / ADR-010). If the write fails, Welcome remains visible and the user can retry; navigation occurs only after success (ADR-016).
-
-## 8. Implemented screen responsibilities
-
-| Screen / shell | Implemented responsibility |
+| Scenario | Required result |
 | --- | --- |
-| `WelcomeView` | Present the approved welcome design on first launch and invoke onboarding completion. Do not add a sign-in or account flow. |
-| `MainNavigationView` | Host the four main destinations and bottom navigation. |
-| `HomeView` | Render date-grouped expenses, totals, add action, filters, and first-time/filtered empty states. |
-| `DashboardView` | Render the current-month total, category pie chart, category breakdown, and empty-month state. |
-| `CategoriesView` | Show protected defaults and custom categories; launch create/delete/reassignment UI. |
-| `SettingsView` | Change and persist theme and display currency symbol. |
-| `ExpenseFormView` | Shared Add/Edit screen; renders reusable amount, category, date, note, and action widgets. Delegates validation and writes to `ExpenseFormController`, handles ADR-007 confirmation, and returns to Home with success feedback only after a successful write. |
-| `ExpenseDetailsView` | Show the selected expense and Edit/Delete actions; report a missing record explicitly. |
+| Add a distinct valid name/type | Create active category with new identity |
+| Add a normalized name/type already active | Reject duplicate |
+| Add a normalized name/type already inactive | Reactivate the existing record; retain ID, name and icon even if another icon was supplied |
+| Deactivate custom category | Set `isActive` false; keep category row and all linked transactions unchanged |
+| Deactivate default | Reject |
+| Rename active custom category | Validate the trimmed non-empty name (maximum 30 characters) and check for a case-insensitive conflict with any other category of the same type, including inactive records. Update the name while preserving ID, type, icon and active status. |
+| Rename default or inactive category | Reject |
+| New transaction or category change | Require active category matching transaction type |
+| Edit existing transaction with inactive original category | May retain that category without reactivation if type remains compatible; changing type requires a new active compatible category |
 
-The approved interactions and visual direction are defined in DESIGN.md. Automated widget tests cover selected narrow-width layouts; physical-device verification across the full width range remains outstanding.
+Creation, reactivation and rename use the same application and database uniqueness rules. The rename operation validates eligibility and updates the category record within the repository write boundary. A failed rename preserves the saved name and offers a retry. History, filters and reports read the category name through the existing relationship, so their labels reflect committed renames. Transaction IDs, category IDs, amounts, financial classifications and balances are preserved. A transaction's assigned category is changed through transaction CRUD. Category icon/type edits, physical deletion, bulk reassignment and name snapshots remain outside scope.
 
-## 9. Formatting and currency rules
+## 9. Reporting currency and preferences (ADR-023/024, C-04)
 
-- Use `intl` for user-facing date and currency formatting. A stateless `CurrencyFormatter` accepts the amount and selected currency symbol as arguments and formats them without conversion (FR-25 / FR-26, ADR-005). The caller supplies the current symbol; the formatter never reads controller or application state.
-- Home date groups use `intl` formatting and local calendar dates, with Today/Yesterday labels.
-- `CategoryIcon` centralizes mapping of persisted icon keys to Flutter icons; category models remain independent of widget implementation.
-- Keep date/month boundary logic consistent: Home grouping uses local calendar dates, and the dashboard uses the current calendar month. Exact timezone policy is not specified in the source documents and should not be expanded into a product requirement.
+USD is the only input, accounting and storage currency. Reporting currency is USD or LBP; USD is initial. No default exchange rate is invented. Settings accepts a positive exact fixed-precision LBP-per-USD rate with at most two fractional digits. Reject invalid/over-precision input or unsupported numeric ranges; persist valid settings before applying. If there is no valid rate, require configuration before enabling LBP and retain USD display. Changes survive subsequent SQLite launches. On failure, keep the previous valid settings and offer retry.
 
-## 10. Coding and quality conventions
+```mermaid
+flowchart LR
+    A[Authoritative USD cents] --> B[Central exact formatting / conversion]
+    P[Saved reporting currency and manual rate] --> B
+    B --> C[USD: two decimal places]
+    B --> D[LBP: nearest whole pound, ties away from zero]
+```
 
-- Use meaningful, consistent Dart filenames and class names: `expense_controller.dart` / `ExpenseController`, `home_view.dart` / `HomeView`, and so on.
-- Keep methods small and make each method responsible for one clear operation.
-- Reuse widgets when a component appears in multiple screens; do not duplicate business logic to avoid a small widget.
-- Keep presentation, business rules, and persistence in their assigned layers.
-- Add brief comments only to explain non-obvious intent or constraints. Do not repeat what the code already says.
-- Prefer straightforward GetX/Hive patterns over unnecessary abstractions or complicated generic frameworks.
-- Surface storage and validation failures clearly. Do not report a successful save, deletion, or preference change if persistence failed.
-- Design controllers and pure calculation methods so the PRD-required `ExpenseController` CRUD and settings-persistence tests can be written. No tests are created by this architecture document.
+The conversion rule is `USD cents / 100 × LBP-per-USD rate`; round only the final LBP display to the nearest whole pound, ties away from zero. An exact fixed-precision representation is required. For example, if a scaled integer rate with two decimal digits is chosen, the exact conversion fraction is `cents × scaledRate / 10,000`; intermediate multiplication must be checked or computed in a sufficiently wide exact representation before rounding. This example illustrates the approved semantics, not a required physical Settings encoding. Avoid binary floating-point intermediates for financial conversion. Centralize formatting so every read-only amount follows the same rules. Rendering helpers must not call controllers or access the database.
 
-## 11. Project source and challenge alignment
+| Test vector | Expected result |
+| --- | --- |
+| 1,050 cents, rate 90,000 | 945,000 LBP |
+| 1,050 cents, rate 89,500.50 | 939,755 LBP (exact 939,755.25) |
+| +1 cent and -1 cent, rate 50 | +1 LBP and -1 LBP (half ties away from zero) |
+| Change rate or currency | Original cents, records and USD totals unchanged |
 
-### Correct project scope and source authority
+Apply to balance, monthly totals/net, daily totals, transaction history/Details and both charts. Add/Edit and opening-balance inputs are always explicitly USD. Historical equivalents change with the current rate. Display totals are converted from authoritative totals, not from the sum of individually rounded display rows. No live rate provider, rate history or mixed-currency accounting. Exact physical rate encoding and supported rate/intermediate bounds remain technical work under ADR-023, not new product policy. If chart rendering requires floating-point coordinates, those are presentation values only; authoritative amounts and labels remain based on exact financial values.
 
-This project is exclusively the **Violet Expense Tracker — Offline Personal Expense Tracking Mobile Application**. The approved PRD is the primary product contract. Only the challenge PDF sections explicitly labelled **Personal Expense Tracker** are applicable; they request Flutter/Dart, GetX controllers/reactivity, GetX named routing and bindings, GetX helpers where useful, a clean models/controllers/views/widgets/services/bindings/routes structure, local storage, form validation, empty/loading states, responsive Android/iOS UI, readable code, Git history, README screenshots, a working APK (and an iOS build if possible), and a short demo. The PRD and accepted ADRs refine the product scope and select Hive. The configured `pubspec.yaml` already lists GetX, Hive, `fl_chart`, `intl`, `uuid`, and Hive code-generation tooling; this task does not change dependencies.
+## 10. Routes, screen responsibilities and reports
 
-The same PDF also contains a separate **QR Menu Admin** assignment (including PHP/MySQL, menu categories/items, users, and menu synchronization). That is historical source-document context only, not a requirement for this project. QR menu, restaurant administration, customer-facing menus, QR generation/scanning, PHP/MySQL, and menu synchronization are all excluded. The Expense Tracker remains offline with no backend or login.
+Retain GetX named routes, route constants and `GetPage` definitions. Inspect `lib/routes/app_routes.dart` and `lib/routes/app_pages.dart` before changes. The names below identify route roles, not new prescribed paths; update existing route references consistently during feature implementation.
 
-### Optional challenge bonuses
+| Destination | Task 2 responsibility |
+| --- | --- |
+| Welcome | First-use opening balance, explicit confirmation, retryable initialization; no authentication |
+| Main shell | Four tabs: Home, Transactions, Categories, Settings; shared controllers retained as needed |
+| Home | Current Cash balance prominently displayed; current-month income, expenses and net; accessible Add Transaction action; both charts in final reporting phase |
+| Transactions | Unified grouped history, filters, daily income/expense totals, Details navigation, loading/empty/error states |
+| Categories | Separate income/expense categories, creation, active custom renaming, deactivation and reactivation, with protected defaults |
+| Settings | Theme, reporting currency USD/LBP, manual rate; persist-before-apply behavior |
+| Transaction Details | Read selected transaction by ID; display type, amount, category, date, note; Edit/Delete; distinct not-found or retryable error |
+| Shared Add/Edit | USD form with type, active compatible category (or permitted retained inactive category), date default today, optional note, inline validation, confirmation and retryable failure behavior |
 
-The challenge PDF lists CSV/PDF export, monthly budgets, local notifications, and English/Arabic support as optional bonuses. The approved PRD §9 explicitly excludes each from the MVP. They are not planned for this architecture and require explicit approval before being considered later.
+Bottom-navigation destinations remain child views of the shell as appropriate to the existing design. Details and Add/Edit follow the existing named-route approach with scoped form state. Keep native controls, category icon rendering, semantic theme values and responsive design. Exact visual copy, route names and chart presentation are implementation/design details, not new requirements. Do not claim pixel fidelity or device verification without evidence.
 
-### Expense Tracker challenge alignment
+### Final reporting phase (ADR-025, C-06)
 
-For expense data, the challenge permits Hive or SQLite (`sqflite`) and mentions `get_storage` for settings; ADR-001 selects Hive for local persistence. The challenge lists both Android and iOS compatibility, while the PRD says only Android will be tested on-device during the internship. No platform validation is claimed by this architecture record; current build and device checks are in `QA.md`.
+After core transactions, financial calculations and summaries are implemented and verified, deliver both current-local-month charts on Home:
 
-### Conflicts, gaps, and follow-up
+1. Income-versus-expense comparison, sourced from current-month income and expense aggregates.
+2. Retained expense-category pie chart, sourced from current-month expense sums grouped by category identity, including inactive categories with recorded expenses.
 
-- **Timeline mismatch in the PDF:** Project Info says two weeks / 10 working days, while the suggested schedule includes work through Day 14. The architecture does not resolve this planning contradiction; confirm the expected schedule with the internship owner.
-- **Storage options:** The PDF offers Hive or SQLite (`sqflite`) for local data and mentions `get_storage` for settings. ADR-001 selects Hive, so the plan uses Hive and introduces no alternative storage package.
-- **CI scope:** PRD NFR-07 calls for CI on pushes to `develop`; ADR-009 describes pushes and pull requests for both `main` and `develop`. The accepted ADR's broader coverage includes the PRD's `develop` push requirement; the architecture does not change either document.
-- **Expense Details visuals:** The PRD/ADRs require Details and explicit missing-record/persistence-failure behavior, which are implemented. The inspected Figma preview did not include that screen or those error states, so exact visual alignment remains unverified.
-- **POC evidence:** `docs/POC.md` separates the historical design/API research from production implementation; no separate runtime POC result is claimed.
-- **MCP evidence:** `docs/MCP.md` records the configured endpoint and the user-provided `src/main.tsx` snapshot, while distinguishing that single resource from an unavailable complete project-resource inventory.
-- **QA record:** `docs/QA.md` records the commands, actual test results, and remaining platform/visual validation gaps.
-- **README:** The README describes the implemented expense tracker, setup and run commands, and verified/unverified delivery status.
-- **MVP/review records:** `docs/MVP.md` and `docs/REVIEW.md` summarize the approved scope and implementation readiness separately from the PRD.
+Both use the selected reporting currency for displayed amounts and appropriate empty states when applicable. Zero totals are valid and are not a database failure. Do not reuse history-filtered totals for these reports. Reuse the existing chart package/components where appropriate and verify compatibility. Exact comparison chart presentation and layout do not change the already approved two-chart scope. Advanced reports remain deferred.
 
-## 12. Package and API verification snapshot
+## 11. Performance, error handling and verification
 
-Versions below were checked against `pubspec.yaml`, the resolved `pubspec.lock`, the installed SDK, and the locally resolved package sources on 2026-11-15. This table records the current environment; it does not change or pin dependencies.
+### 11.1 Performance and query design (ADR-031)
 
-| Component | Declared constraint | Resolved / installed version |
-| --- | --- | --- |
-| Flutter | SDK dependency | Flutter 3.41.5 stable; lockfile requires `>=3.38.4` |
-| Dart | `^3.11.3` | Dart 3.11.3 stable; lockfile requires `>=3.11.3 <4.0.0` |
-| `cupertino_icons` | `^1.0.8` | 1.0.9 |
-| GetX (`get`) | `^4.6.6` | 4.7.3 |
-| Hive (`hive`) | `^2.2.3` | 2.2.3 |
-| Hive Flutter (`hive_flutter`) | `^1.1.0` | 1.1.0 |
-| Hive generator | `^2.0.1` | 2.0.1 |
-| `build_runner` | `^2.4.8` | 2.4.13 |
-| `fl_chart` | `^0.66.0` | 0.66.2 |
-| `intl` | `^0.19.0` | 0.19.0 |
-| `uuid` | `^4.3.3` | 4.6.0 |
-| `flutter_lints` | `^6.0.0` | 6.0.0 |
+Use SQL aggregation and filtering for summaries and history, selective `watch()`/`get()`, lazy list rendering, targeted `Obx`, and a shared initialized connection. Evaluate indexes for `date`, `accountId`, `categoryId` and `type` against actual query plans (including composite options); do not create all possible indexes or assume a standalone low-selectivity type index is useful. Primary/unique constraint indexes and new indexes have storage and write costs. Avoid redundant reads, writes and stored summary caches. Exact index definitions are reviewed in the database feature with representative query plans. No measured improvement is asserted.
 
-The locked SDK constraints include the installed Flutter/Dart versions. The resolved GetX 4.7.3 source provides `GetMaterialApp`, `GetPage`, `Get.lazyPut`, and `Get.changeThemeMode`; Hive 2.2.3 and Hive Flutter 1.1.0 provide adapter registration, box-opening, and `Hive.initFlutter` APIs; `hive_generator` provides `@HiveType` / `@HiveField` adapter generation; `uuid` 4.6.0 provides `Uuid.v4`; `fl_chart` 0.66.2 provides `PieChart`; and `intl` 0.19.0 provides `NumberFormat.currency`. This records resolved API/package versions; final execution evidence is in `docs/QA.md`.
+Retain PRD NFR-01 startup under 3 seconds on mid-range Android, NFR-02 save plus UI update under 500ms (proposed measurement starts at final confirmation, excluding user decision time), and NFR-03 320–430px responsive layouts. Test actual performance; test pass alone is not evidence of timing targets.
 
-## 13. Implementation status and boundaries
+### 11.2 Failure and consistency rules (ADR-029/032)
 
-The approved MVP screens and core flows are implemented: first-launch Welcome, Home history and filters, Expense Details, Add/Edit Expense, Dashboard, Categories, and Settings. Expense and category data, settings, and onboarding state use Hive through `HiveService`; GetX controllers and bindings own state and dependency lifecycle. The implementation uses the approved dependencies and retains the Expense/Category Hive type IDs, field indexes, and built-in category IDs.
+- Repositories translate persistence-specific failures into application outcomes. Distinguish missing records, invalid input, confirmation-required, success and storage failure as appropriate; exact result types are implementation choices.
+- Validate before persistence, enforce relational integrity, and keep related writes atomic. Do not hold database transactions during dialogs. Never silently overwrite/reset data to recover a read or initialization error.
+- UI presents appropriate inline validation or retryable error, keeps input on failed writes and does not navigate or report success as if a mutation completed. A canceled operation has no write. No optimistic persisted balance is reported before success.
+- Watch/read failures must not be disguised as empty lists or zero aggregates. Maintain explicit loading/error states and appropriate retry paths; avoid stale data masquerading as current verified results.
+- Persist settings before applying; retain previous valid preferences on failure. Startup and Cash initialization preserve the confirmed opening balance, not a reset value.
 
-The technical choices previously listed as OPEN-02 through OPEN-05 were approved during the implementation milestone and are recorded as ADR-016. The approved PRD remains v1.1.0; optional bonuses remain excluded. Android device verification and current visual comparison with Figma are not claimed; see `QA.md` and `DESIGN.md`.
+### 11.3 Testing architecture and CI (ADR-032)
+
+| Test layer | Architecture coverage |
+| --- | --- |
+| Unit | Exact cents parsing/formatting, bounds/overflow, signed effects, projected warnings, month/net calculations, exact rate conversion; controllers with fake repositories |
+| Real Drift/SQLite database | CRUD, relational FK/type integrity, normalized uniqueness, defaults/idempotency, soft deletion, atomic initialization, checked aggregates, filters and persistence; isolated test databases |
+| Widget | Forms, type changes, inactive-category rules, first-use setup, warning cancellation/confirmation, Details, navigation, empty/error states and targeted reactive UI |
+| Future SQLite migration | Versioned schema upgrades preserve actual saved data when applicable; no Hive import test requirement |
+| Flutter integration_test | Critical UI-to-database journeys in final QA, including opening $0 then first expense, edit/delete, currency and persistence, with isolated test data |
+| Manual Android | Actual application flows, performance, responsive/device behavior and requested delivery evidence |
+
+Adapt relevant Task 1 regression tests; do not weaken tests or retain assertions for superseded behavior. Preserve existing GitHub Actions push/PR checks for `main` and `develop`: dependency retrieval, LF normalization policy, formatting, analysis with inherited flags, tests with coverage. Add database tests to regular checks. Dedicated Android emulator integration-test job is planned after configuration and verification; do not claim it exists or require an unverified job. Run focused checks during work and full applicable checks before delivery. See QA.md for exact planned scenarios and actual results.
+
+## 12. Implementation boundaries and traceability
+
+The target can be realized incrementally: domain/money foundation, Drift and repository foundation, Cash initialization, typed categories, unified transaction CRUD with warnings, reactive financial summaries, currency preferences, Home/Transactions and navigation, then final reporting and QA. This is dependency guidance consistent with the approved workflow; detailed milestone acceptance and cutover steps belong in MVP.md. Keep the application buildable and testable wherever practical. No unrelated refactor, package additions without justification or external distribution changes are authorized here.
+
+| Active decision | Architecture reference |
+| --- | --- |
+| BD-01 / ADR-017 | §4, §8.3 category soft deletion |
+| BD-02 / ADR-018 | §4, §7.1 monetary representation |
+| BD-03 / ADR-019 | §4, §8.2–8.3 category lifecycle |
+| BD-04 / ADR-020 | §7.2–7.3 identity and edits |
+| BD-05 / ADR-021 | §7.2–7.4 projected balance and warning |
+| BD-06 / ADR-022 | §4.3, §7.2, §10 local dates |
+| BD-07 / ADR-023 | §9 manual exchange rate |
+| BD-08 / ADR-024 | §9 USD accounting/LBP reporting |
+| BD-09 / ADR-025 | §8.2, §10 navigation, daily totals, charts |
+| AD-01 / ADR-026 | §1–2, §6 Drift and no Hive import |
+| AD-02 / ADR-027 | §4, §6 relational schema and initialization |
+| AD-03 / ADR-028 | §7 financial calculations |
+| AD-04 / ADR-029 | §2–5, §11.2 repository boundaries |
+| AD-05 / ADR-030 | §5, §7.2, §8 reactivity and month changes |
+| AD-06 / ADR-031 | §11.1 performance and indexes |
+| AD-07 / ADR-032 | §11.2–11.3 error handling, testing and CI |
+
+| Clarification | Architecture reference |
+| --- | --- |
+| C-01 | §2, §5.3, §8.1 — no mandatory GetBuilder |
+| C-02 | §4, §6, §7.4 — zero/non-negative opening; negative current allowed |
+| C-03 | §4.3, §7.1 — exact cents and individual limit; overflow checks |
+| C-04 | §9 — fixed-precision rate and whole-LBP rounding |
+| C-05 | §6 — no Hive migration, fresh SQLite, atomic initialization |
+| C-06 | §10 — both current-month charts last |
+| C-07 | §8.3 — retain original category ID, name and icon |
+| C-08 | §8.2 — separate filtered daily income/expense totals |
+
+No additional unresolved business or architecture decisions are introduced. Remaining coding choices (physical schema details, exact package versions, safe arithmetic mechanism, method/class names, query plans, exact visuals and emulator configuration) are the implementation details already identified in DECISIONS.md. Review them in the corresponding feature plan without changing approved behavior. The original Task 1 requirement for both Obx and GetBuilder is historical; C-01 is owner-approved for Task 2, not independently confirmed as a change to an external evaluation rubric.
+
+**Review gate:** Review this target architecture alongside the active PRD and decision register. Codex must subsequently perform a read-only consistency check of the complete aligned documentation against the actual repository. Update implementation status only from actual code, tests and verification evidence. This document does not modify the source, dependencies, tests, Git state or delivery status.

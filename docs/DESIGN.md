@@ -1,168 +1,215 @@
 # Violet Expense Tracker — Design Specification
 
-**Status:** Approved design reference; implementation coverage and current visual-verification limits are recorded in §10.
-**Product authority:** Approved [PRD](./PRD.md) and accepted [decisions](./DECISIONS.md)
-**Visual reference:** Authenticated [Figma Make preview](https://www.figma.com/make/uRMVYs3ftoCm63REf8s3q2/Design-Violet-Expense-Tracker)
+**Scope:** Task 2 — offline Income & Cash Tracker.\
+**Status:** Owner-approved product behavior translated into a target interaction specification; implementation and visual verification pending.\
+**Authority:** [PRD.md](PRD.md) v2.0.0; active [DECISIONS.md](DECISIONS.md), including ADR-017–032 and C-01–C-08; [ARCHITECTURE.md](ARCHITECTURE.md).\
+**Historical visual reference:** [Figma Make preview](https://www.figma.com/make/uRMVYs3ftoCm63REf8s3q2/Design-Violet-Expense-Tracker), as recorded in the original Task 1 DESIGN.md. Historical preview observations are not evidence of a complete source-resource export or final Flutter visual acceptance. Figma redesign and new design-tool inspection are not required for current Task 2 implementation.
 
-## 1. Evidence and authority
+## 1. Evidence and design authority
 
-This document combines the approved product requirements with inspection of the live Figma Make preview. The PRD and accepted ADRs define required behavior; the web prototype is a visual and interaction reference, not a replacement for those requirements.
+This file defines Task 2 screen responsibilities, user interactions, required states and visual continuity. It is not an assertion that Task 2 screens have been built or that a new Figma design has been approved. Preserve the original Task 1 DESIGN.md in Git history. Superseded decisions and old prototype behavior are historical, not current implementation instructions.
 
-- **Observed** means seen in a browser screenshot, the live preview's accessible page contents, or by operating a control in that preview. Screenshots were captured for Welcome and Home; other screens were inspected through the live preview's accessible contents.
-- **PRD/ADR** means required by the approved product documents, whether or not that state was visible in the prototype.
-- **Unverified** means the available preview inspection did not establish the detail. Do not treat it as a new requirement or fill it in with guessed values.
+- **Approved behavior:** Required by the current PRD and active decisions. Where the old prototype differs, follow the current contract.
+- **Historical observation:** Previously recorded Task 1 preview observations; not newly inspected or verified for this revision.
+- **Implementation guidance:** Flutter-native ways to realize the approved behavior. Exact widget choices, wording, spacing and layout may be reviewed within a feature; they do not add requirements.
+- **Unverified:** Details not established by the prior evidence or current contract. Do not invent exact Figma tokens, screenshots, assets or visual acceptance results.
 
-If prototype behavior conflicts with the PRD or an accepted ADR, follow the approved product decision. Translate the product intent into Flutter-native UI; do not reproduce web-specific implementation choices.
+The current Task 1 source was previously documented as Flutter/GetX/Hive with Welcome, Home expense history, Dashboard, Categories, Settings, Expense Details and a shared form. The target is Flutter/GetX/Drift. The live checkout has not been inspected for this revision. See ARCHITECTURE.md for state, repository and persistence responsibilities; QA.md must record actual verification.
 
-The observations above describe the prior preview inspection; no preview screenshots or MCP payloads are stored in this repository. The user supplied one `src/main.tsx` source snapshot through the VS Code MCP Resources interface, but that source is not a complete project export and does not provide verified styling/assets for every screen; see `MCP.md`.
+## 2. Navigation and screen inventory
 
-## 2. Screen inventory
+The approved bottom navigation is **Home | Transactions | Categories | Settings** (FR-41, ADR-025). Dashboard is integrated into Home; the separate Dashboard tab is removed. Keep an accessible Add Transaction action. Transaction Details is the entry point for Edit and Delete. Retain GetX named navigation and existing reusable shell/components where suitable; consult the actual routes during implementation. The following diagram describes screen roles, not exact route names or visual placement.
 
-| Screen | Purpose and observed content | Navigation |
+```mermaid
+flowchart TD
+    W[Welcome / opening balance] -->|Initialization succeeds| S[Main shell]
+    S --> H[Home]
+    S --> T[Transactions]
+    S --> C[Categories]
+    S --> P[Settings]
+    H --> A[Add Transaction]
+    T --> D[Transaction Details]
+    D --> E[Edit Transaction]
+    D --> X[Delete confirmation]
+```
+
+| Screen | Approved content and actions | References |
 | --- | --- | --- |
-| **Welcome** | **Observed:** A portrait, single-column introduction. Expense Tracker branding and a small icon sit above an illustration-like composition of floating summary cards: “This month” with **$157.90**, “Food” with **$18.50**, and “Private / On device”. Below are the “SIMPLE · PRIVATE · OFFLINE” eyebrow, the large headline “Know where your money goes.”, supporting copy, a prominent **Get started** button, and a no-account/on-device privacy note. The illustration was visible in the screenshot; whether it is a bundled asset or built from UI primitives is unverified. **PRD/ADR-010:** Show only on first launch; persist completion after Get started. | **Observed prototype:** Get started opens Home / Expenses. **Target behavior:** First launch opens Home after completion is persisted; subsequent launches bypass Welcome. |
-| **Home / Expenses** | **Observed:** Header eyebrow “EXPENSE TRACKER”, title “Expenses”, and a filter icon button. A vertically scrolling history is grouped by date, with a group total and expense rows. Rows show a colored category icon tile, note/title, category, negative formatted amount, and a trailing chevron. The inspected sample showed Today ($23.25), Yesterday ($82.60), Nov 11, 2026 ($42.80), and Nov 7, 2026 ($9.25). A prominent Add expense action sits above a persistent-looking four-item bottom navigation. **PRD:** Sort newest first and show date headers. | Bottom navigation switches tabs. Add expense opens the Add Expense screen. **Target behavior (PRD/ADR-011):** Selecting an expense opens Expense Details; the prototype's action dialog is not the target tap flow. |
-| **Dashboard** | **Observed in live page contents:** “Overview” and “Dashboard”, month label **November 2026**, total **$157.90**, **6 recorded expenses**, and “Spending by category” for the current calendar month. The accessible breakdown showed Bills 43% / $68.40, Shopping 27% / $42.80, Transport 15% / $23.45, Food 12% / $18.50, and Coffee & treats 3% / $4.75, followed by an automatic-update note. **PRD:** The monthly breakdown is a pie chart. The chart's rendered geometry was not confirmed in a screenshot. | Open from the Dashboard bottom-navigation tab. |
-| **Categories** | **Observed in live page contents:** “Organize” eyebrow, “Categories” title, explanatory copy, a **Default** section and a **Custom** section. Food, Transport, Bills, and Shopping are marked Built in / Protected and show expense counts. The sample custom category “Coffee & treats” shows its count and a delete control. Add category controls appear in the header and at the bottom. | Open from Categories bottom-navigation tab. Add category opens a category form dialog. Delete opens a reassignment dialog when expenses use that category. |
-| **Settings** | **Observed in live page contents:** “Preferences” and “Settings”; an Appearance group with Light mode and Dark mode radio choices; a Currency group with USD ($), EUR (€), LBP (ل.ل), and GBP (£); copy explaining that currency changes formatting only; and a “Private by design” on-device/offline statement. Theme and currency selections were operated in the preview. | Open from Settings bottom-navigation tab. Selection takes effect immediately in the preview. |
-| **Add Expense** | **Observed in live page contents:** A page header with Go back and “Add Expense”; Amount input with the chosen currency symbol; required Category choices; Date input initially showing **2026-11-15**; optional Note input with a 200-character counter; and Cancel / Save expense actions. Submitting with an empty form showed inline “Enter an amount.” and “Select a category.” messages. | Open from Home's Add expense action. Go back or Cancel returns to Home in the observed flow. |
-| **Edit Expense** | **Observed in live page contents:** Same field structure as Add Expense, headed “Edit Expense”, prefilled from the selected record. The inspected Lunch example showed amount 18.5, Food selected, date 2026-11-15, and note “Lunch”. Save changes and Cancel actions are present. | **Observed prototype:** Home → action dialog → Edit. **Target behavior (PRD/ADR-011):** Home → Expense Details → Edit → prefilled form. |
-| **Expense Details** | **PRD/ADR-011:** Show the selected expense's amount, category, date, and optional note, with Edit and Delete actions. **Unverified visually:** This screen was not present in the inspected preview; layout, styling, and exact labels are not specified by the available visual evidence. | Home → tap an expense. Edit opens the existing prefilled Edit Expense form. Delete requires confirmation before permanent deletion. |
+| Welcome / opening balance | Existing introduction, first-use USD opening balance and explicit confirmation; retry on failed initialization | FR-32, FR-36–37; C-02, C-05 |
+| Home | Prominent current Cash balance, current-month income, expenses and net, Add Transaction; both charts during final reporting | FR-14–17, FR-38, FR-41; ADR-025, C-06 |
+| Transactions | Unified chronological history, local-day groups, separate filtered daily income and expense totals, type/category/date filters, Details navigation | FR-08–13, FR-40; ADR-025, C-08 |
+| Categories | Separate income and expense management, protected defaults, create a custom category, rename an active custom category, deactivate and reactivate | FR-18–22, FR-42, FR-44; ADR-017, ADR-019 |
+| Settings | Light/dark preference, USD/LBP reporting currency, manual exchange rate; offline persistence and recoverable failures | FR-23–27, FR-43; ADR-023/024 |
+| Transaction Details | Selected movement type, amount, category, date, optional note, Edit/Delete; missing-record/error states | FR-02–03, FR-33–35 |
+| Shared Add/Edit Transaction | Type, USD amount, matching category, date, optional note; inline validation, save/cancel, projected balance warning when needed | FR-01–07, FR-39; ADR-020–022 |
 
-## 3. Navigation and user flows
+No Bank account screens, transfers, login, opening-balance correction, planned transactions or advanced reporting are introduced.
 
-### Bottom navigation
+## 3. Welcome and first-use Cash initialization
 
-**Observed:** Main navigation contains **Home**, **Dashboard**, **Categories**, and **Settings**, with an icon and label for each. The selected tab is visually distinguished. The bar remains at the bottom while switching between these top-level screens. Forms were presented as separate screens without that bottom bar in the accessible preview.
+Retain the existing Welcome intent and privacy/offline messaging. Integrate an opening-balance input, labeled USD, prefilled with $0.00. Accept zero or positive values up to $999,999,999.99, at most two fractional digits. Reject invalid or over-precision values instead of silently rounding. Require explicit confirmation, including when the user leaves zero unchanged.
 
-### Expense flows
+- First Task 2 use: Welcome → enter/confirm opening balance → persist initialized Cash and onboarding completion together → Home only after success.
+- If initialization fails, stay in the flow, retain the input, show a recoverable error and allow retry.
+- On subsequent launches use the saved SQLite account and skip completed onboarding; never recreate or reset its opening balance. Legacy Hive completion does not bypass missing SQLite initialization. Existing Hive test records are not imported (C-05); no automatic deletion is required.
+- Opening balance is not an income transaction, not a history row and not part of monthly income or net.
+- A zero opening balance is valid and does not prevent Add Transaction. No income, top-up or debt entry is required before recording the first expense. Apply the soft warning described in §6 when needed.
 
-- **Add:** Home → Add expense → enter amount, choose category, optionally change date and enter a note → Save expense → return to Home. Inline required-field errors were observed. The PRD specifies a success snackbar after a valid save; a successful save was not performed during inspection.
-- **Edit (target flow):** Home → select an expense → Expense Details → Edit → update the prefilled fields → Save changes → return to Home. The PRD specifies an “Expense updated” snackbar. The preview's intervening action dialog is observed but superseded by the approved target flow.
-- **Delete (target flow):** Home → select an expense → Expense Details → Delete → confirm or cancel in “Delete this expense?” The confirmation prompt and cancel path were observed in the prototype; deletion was not confirmed. The PRD specifies an “Expense deleted” snackbar and return to Home after successful deletion.
-- **Missing record / persistence failure:** **PRD/ADR-012:** A missing Details record shows an explicit not-found state with a return-to-Home action. A Hive lookup error is distinct from a missing record and offers retry. A failed expense create/edit/delete displays an error, preserves the current form or Details state, does not report success or navigate away, and allows retry. Exact error presentation is unverified.
-- **Return from forms:** The Add and Edit forms expose Go back and Cancel. Cancel was exercised and returned to Home. Successful-save return behavior follows the PRD and was not verified in the live preview.
+The exact placement of the amount field within the Welcome flow and exact copy are implementation choices; a new account-management screen is not required.
 
-### Other flows
+## 4. Home dashboard and reporting
 
-- **Filter history:** Home → filter icon → choose one or more categories and/or start and end dates → Apply filters. A Food-only filter was applied and showed the one matching $18.50 expense; Clear restored the full list. The filter dialog says category and date filters work together.
-- **Category management:** Categories → Add category → enter a name, choose an icon, Save category. The dialog was inspected but not submitted. Deleting a category with linked expenses opens a required-reassignment dialog.
-- **Preferences:** Settings → select theme or currency. Theme selection updates immediately. Selecting EUR displayed a “Currency display changed to EUR” snackbar and changed visible amount formatting from `$` to `€`; it did not convert the underlying values. The test selection was restored to Light mode and USD.
-- **First-launch onboarding:** **PRD/ADR-010:** First launch → Welcome → persist completion in Hive → Home. On later launches, open the main application directly. The preview's visual flow was inspected, but repeated-launch behavior was not. If persistence fails, remain on Welcome and allow retry (ADR-016).
+### 4.1 Core financial presentation
 
-## 4. Visual design reference
+Show current Cash balance prominently at the top. Show current-local-calendar-month income, expenses and net separately. Current balance includes the opening balance and all recorded movements; monthly net is monthly income minus monthly expenses and excludes opening balance. Use the selected reporting currency for read-only amounts (see §8). Display negative balances accurately; do not clamp to zero or hide them. Valid empty aggregates are zero, not loading or storage errors.
 
-### Color and theme
+Keep Add Transaction accessible without obscuring content or bottom navigation. Successful transaction writes update history and Home via the approved reactive architecture. History filters do not alter Home summaries. Month-dependent data follows the current local calendar month, including changes of month (FR-17). No independent manual balance edit is provided.
 
-- **Observed in the light screenshots:** Purple is the primary action/accent color, set against a very light lavender/off-white surface. Primary text is near-black; supporting text is gray. Category icons use distinct softly tinted backgrounds. The welcome illustration also uses pale lavender and light blue areas.
-- **Observed:** Light and Dark mode choices are available. The selected theme control updates immediately.
-- **Unverified:** Exact color values, semantic token names, contrast ratios, and the rendered dark palette were not established by the screenshots. Do not infer hex codes from image appearance.
+### 4.2 Final reporting phase
 
-### Typography
+Both approved charts are required, but implement them only after core transaction operations and financial calculations have been verified (FR-15, ADR-025, C-06):
 
-- **Observed:** The hierarchy uses a large, light-weight welcome headline; bold screen titles and expense names; small uppercase purple eyebrow labels; and quieter gray explanatory text and metadata.
-- **Unverified:** Font family, exact font sizes, line heights, weights, and platform-specific font behavior.
+1. Income-versus-expense comparison for the current local calendar month, using the authoritative monthly aggregates.
+2. Retained expense-category pie chart for that month, using expense sums grouped by category identity; include historical spending in inactive categories.
 
-### Spacing, layout, and surfaces
+Use the selected reporting currency for amounts/labels. Both charts are independent of history filters. Show an appropriate empty state when the corresponding chart has no applicable transactions; do not render an empty or misleading breakdown. Chart labels/amounts derive from exact financial values. Exact comparison chart geometry, legend placement, chart order, styling and interaction are not approved specifications; review these during the reporting feature. No new report or filter scope is authorized.
 
-- **Observed:** The design is portrait-first and single-column. Content has generous breathing room, with date-group headings separated from rounded expense-list surfaces. The Home list scrolls vertically while the bottom navigation stays at the lower edge. The Welcome screen stacks its brand, illustration, message, and primary action.
-- **Observed:** Cards and dialogs use rounded shapes; list group surfaces have a subtle border/separation. The primary action is a high-contrast purple rounded button. The filter is a compact outlined icon button.
-- **Unverified:** Exact paddings, gaps, corner radii, border widths, shadows/elevation, animation curves, and maximum content width.
+## 5. Transactions history and Details
 
-### Icons, forms, and dialogs
+### 5.1 History
 
-- **Observed:** Icons are simple line-style symbols. Expense/category rows use category-specific icons in tinted tiles; navigation uses recognizable home, chart, tag, and settings symbols. Add category presented eight icon choices labelled Dining, Transport, Utilities, Shopping, Coffee, Wallet, Tag, and Card.
-- **Observed:** Expense forms use visibly labelled fields, a currency prefix, category choices, a date field, and a note character counter. Category creation is a dialog with a name field and icon choices. **Prototype only:** Expense selection opens an action dialog; the target flow opens Expense Details. Deletion confirmation and category reassignment use dialogs.
-- **Unverified:** Exact icon asset source, form focus/keyboard behavior, dialog transition/placement measurements, and button pressed/disabled styling beyond the observed disabled Reassign action before a destination was selected.
+- Display income and expense movements together, sorted newest first by transaction date, grouped by local calendar day (e.g., Today, Yesterday or date).
+- Retain the useful Task 1 row pattern: category icon and label, note/title where applicable, date and formatted amount, tappable access to Details. Income uses a plus sign and green styling; expense uses a minus sign and red styling. Keep the sign readable independently of color.
+- Each visible day group shows separate income and expense totals calculated from transactions matching the active filters. Do not substitute net alone. These totals do not include opening balance. Amounts use the selected reporting currency; convert the authoritative daily sum, not rounded row displays.
+- Example (USD, illustrative): a day with $500 income and $450 expenses shows separate +$500.00 and −$450.00 daily totals. With Income-only filter, the matching income total is $500 and expense total is zero. Home summaries remain unchanged.
 
-## 5. Interactions, validation, and UI states
+### 5.2 Filters and state
 
-| State or interaction | Evidence and implementation requirement |
+Support All / Income / Expense, one or more categories and an inclusive start/end date range. Combine filters and respect selected type for available category filters. Include inactive categories with historical transactions. Retain the useful existing Apply/Clear interactions where appropriate; filtering does not modify records. The category filter is not the same as the active-only Add/Edit assignment selector. Exact filter control layout and handling of temporary selections are implementation details, not new filter types.
+
+| State | Required behavior |
 | --- | --- |
-| Add/edit validation | **Observed:** Empty Add Expense submission displays inline amount and category errors. **PRD:** Amount must be positive; zero/negative values are rejected, category is required, note is optional and limited to 200 characters. **Unverified in preview:** zero/negative handling, malformed decimal handling, note limit enforcement, and edit validation edge cases. |
-| Future date | **PRD/ADR-007:** Date defaults to today; selecting a future date requires “This date is in the future. Save anyway?” confirmation before save. **Unverified:** Date picker and future-date confirmation were not exercised in the preview. |
-| Delete expense | **Observed prototype:** “Delete this expense?” identifies the record and amount and offers Cancel/Delete. **PRD:** Expense Details requires confirmation before permanent deletion; on success return Home and show a success snackbar. Confirmation was not accepted in the preview. |
-| Category filtering | **Observed:** Select one or more categories, Apply, and Clear. A Food selection returned the Food expense; Clear restored all records. |
-| Date filtering | **Observed:** Start date and End date inputs are present, marked Optional, and combine with category filtering. **Unverified:** Actual date-range selection, boundary inclusivity, invalid range feedback, and filtered-empty presentation. |
-| Category creation | **Observed:** Name input, 0/30 counter, icon choices, Cancel, and Save category. **PRD:** Name must be unique case-insensitively and no longer than 30 characters. **Unverified:** Successful creation and duplicate/empty-name feedback. |
-| Category deletion/reassignment | **Observed:** A category with one expense displayed “Reassign expenses first,” explained that the expense would not be deleted, offered a destination category selector, and kept Reassign disabled until a category was selected. Cancel was exercised. **PRD/ADR-006:** Reassign dependent expenses before deleting the category. **Unverified in preview:** Completing reassignment, post-delete feedback, and the no-linked-expenses confirmation flow. Built-in categories are marked Protected and cannot be deleted. On partial failure, retain the source category and resume remaining reassignments on retry (ADR-016). |
-| Theme and currency | **Observed:** Light/Dark and four currency radio options. Theme selection updates immediately; EUR produced a snackbar and changed displayed symbols. **PRD/ADR-005:** Currency changes display formatting only, never converts amounts, and both preferences persist across restarts. Restart persistence was not tested in the preview. Theme mode is stored by `ThemeMode.name`; failed preference writes keep the previous value and show an error (ADR-016). |
-| Empty states | **PRD:** Provide distinct first-time empty and filtered-empty states for history; show an empty state instead of a blank dashboard chart when the current month has no expenses. **Unverified:** The sample preview contained expenses, so none of these states was visually inspected. Their exact copy, artwork, and layout are not specified here. |
-| Dashboard updates/chart | **Observed in accessible preview contents:** Month total and category amounts/percentages are exposed and accompanied by an automatic-update note. **PRD:** Current-month total, pie chart by category, empty chart state, and updates after add/edit/delete. **Unverified:** Rendered chart type/legend/interaction and empty-month appearance; successful CRUD-driven refresh was not tested. |
-| Expense Details and missing record | **PRD/ADR-011/012:** Details shows amount, category, date, optional note, Edit, and Delete. A missing record shows a not-found state and a return-to-Home action. A Hive lookup error is a separate error state with retry. **Unverified visually:** The screen and states were not present in the preview; exact copy and layout are unspecified. |
-| Persistence failure | **PRD/ADR-012:** For failed expense create/edit/delete, show an explicit error, preserve current form/Details state, do not report success or navigate away, and allow retry. **Unverified visually:** Exact message and presentation are unspecified. |
-| Loading states | No loading screen was encountered. The PRD does not specify exact loading visuals; do not invent them here. |
+| No transactions exist | Distinct first-time empty state with hint to add the first transaction |
+| Transactions exist but filters match none | Distinct filtered-empty state; allow the user to change/clear filters |
+| Loading | Represent pending data, not a misleading zero or empty result |
+| Read failure | Show explicit error and appropriate retry; distinguish from no data |
+| Data available | Render grouped rows and relevant daily totals; support Details navigation |
 
-## 6. Responsive Flutter implementation guidance
+Use lazy rendering for long lists and targeted reactive rebuilds as in ARCHITECTURE.md. Exact empty/loading artwork and error copy are unverified.
 
-The PRD requires usable layouts from **320px to 430px** (NFR-03). The inspected design is a narrow, portrait, single-column mobile experience; the exact breakpoint and spacing values are not known.
+### 5.3 Transaction Details
 
-- Use the available width rather than fixed web-style dimensions. Keep expense rows, category options, settings choices, and form controls inside the safe content width at 320px.
-- Use `SafeArea` and Flutter's system insets for status/navigation areas. Ensure bottom actions and navigation do not obscure scrollable content or the final form field.
-- Prefer `Scaffold` with a native bottom-navigation widget for the four top-level destinations. Keep each tab's body independently scrollable where needed.
-- Build Home and long forms with `ListView` or `CustomScrollView`; use flexible rows and wrapping/ellipsis for long expense notes or category names. Do not shrink text to force a single-line fit.
-- Use a responsive single-column layout for the target phone widths. Preserve the observed hierarchy and spacing rhythm without hard-coding unverified pixel measurements.
-- Keep Expense Details readable at 320px: allow long notes/category names to wrap and keep Edit/Delete actions reachable without horizontal overflow.
-- Keep the Add Expense action reachable without covering list content. Verify its placement alongside the bottom navigation at both 320px and 430px.
-- Use native Flutter form fields, validators, date picker, modal sheets/dialogs, and buttons. Preserve inline field feedback and the observed confirmation/reassignment flows, rather than recreating browser-specific controls.
-- Support text scaling and adequate tap targets; check that dialogs and the category-choice grid remain usable at the narrowest width and with the keyboard open.
+Selecting a row opens Details for that transaction ID. Show type, amount in selected reporting currency, category label/icon, date, optional note and Edit/Delete actions. Preserve historical category information even if inactive. Edit opens the prefilled shared form; Delete requires confirmation (and projected balance warning when required). After successful deletion return to the appropriate transaction history and update summaries. Successful mutations receive feedback; failed mutations retain the current recoverable state.
 
-## 7. Flutter translation
+Distinguish not-found (return to Transactions) from persistence/read failure (appropriate retry). Do not display stale record data as a successful read or permit actions as though a missing record exists. The original prototype's expense action dialog is not the target flow. Task 2 Details layout is not visually verified.
 
-Translate the design intent into native widgets and the approved app structure:
+## 6. Shared Add/Edit Transaction form and confirmations
 
-- **Screen shell:** `Scaffold`, safe areas, scrollable content, and a four-destination bottom navigation.
-- **History:** date-group headers and tappable expense cards/list tiles with category icon, description, category, amount, and trailing affordance.
-- **Expense Details:** a native screen presenting the selected expense fields and Edit/Delete actions. Use an explicit not-found state with a Home action when the record is unavailable.
-- **Dashboard:** monthly total summary card plus the **PRD-required pie chart** and category breakdown; provide the PRD empty state when there is no current-month data.
-- **Forms:** native text/number input, category selection controls, date picker, inline validators, note counter, and clear Save/Cancel actions.
-- **Dialogs:** native confirmation dialog for expense deletion from Details; category reassignment dialog with affected count and destination selector; category creation dialog/sheet with name and icon selection.
-- **Settings:** native theme and currency selection controls, driven by app settings state and persisted as required by the PRD.
-- Use Flutter theme data and semantic colors to express the observed purple/light visual character and dark-mode option. Exact palette values remain to be established from an authoritative design token source or approved visual measurement.
+| Field | Approved input behavior |
+| --- | --- |
+| Type | Income or Expense; editable on existing transaction |
+| Amount | Explicitly USD in every reporting mode; positive, exact cents, maximum $999,999,999.99; up to two fractional digits; reject malformed, zero, negative, non-finite, unsupported or over-precision amounts |
+| Category | Required; active category of matching type for a new assignment; see inactive exception below |
+| Date | Default today for creation; prefill original date for editing; native date selection allows today/past only; reject future dates at save |
+| Note | Optional; up to 200 characters; retain useful note counter |
+| Account | Default Cash automatically associated; no account selector required in Cash-only Task 2 |
 
-Do not port React components, CSS classes, browser navigation, or browser storage into Flutter architecture. Use the approved Flutter/GetX/Hive decisions for implementation while preserving the user-visible flows and product requirements.
+Use clear labels, native Flutter form controls and inline validation messages. A form validator provides immediate field feedback; controller/application validation still enforces all financial and relationship rules before persistence. Use appropriate local widget state or GetX observables and targeted Obx; GetBuilder is not mandatory. Keep Save/Cancel/back interactions and prevent duplicate submissions during an outstanding save as described in ARCHITECTURE.md. Exact field ordering and default transaction type have not been prescribed by the active contract; use the approved required fields without treating an illustrative layout as a new rule.
 
-## 8. PRD traceability
+**Editing:** Prefill amount in original USD cents, type, category, date and note; preserve ID and Cash account. If type changes, clear the incompatible category selection and require an active category matching the new type. An existing transaction may keep its original inactive category when edited without reactivating it. A new category assignment must be active and compatible. Do not show the existing inactive category as a general option for new transactions.
 
-| PRD requirement | Screen(s) | Design behavior / interaction |
+**Save flow:** Validate → calculate projected balance → show warning if required → explicit confirmation where required → persist → success feedback and updated state. Cancellation does not write anything. Failed persistence retains the form values and allows retry. Return behavior follows the PRD and existing route context; no new mandatory route path is introduced.
+
+### 6.1 Insufficient balance warning (FR-39, ADR-021)
+
+Use `Get.dialog` for the approved soft warning. Show it when an otherwise valid add, edit or delete would result in a negative balance **and** a balance lower than the current balance. Explain the financial consequence and give Cancel and an explicit continue/confirm action. Use the selected reporting currency for any read-only amount shown. Do not disable or block confirmation just because the result is negative. If balance is unchanged or improves, no deficit warning is required, even if it remains negative. Ordinary deletion still requires explicit confirmation. Exact combined/separate dialog arrangement and wording are not fixed.
+
+Illustrative USD scenario (required behavior, not a fixed visual design):
+
+| Action | Expected result |
+| --- | --- |
+| Confirm zero opening balance | Cash balance $0.00; no normal history transaction |
+| Enter a first $50 expense | Warning explains projected balance −$50.00 |
+| Cancel | No expense saved; balance remains $0.00 |
+| Confirm instead | One expense is saved; balance −$50.00 |
+| Later add $200 income | Balance $150.00; no deficit warning for improvement; opening remains $0.00 |
+
+Illustrative warning wording: “Saving this transaction will result in a negative balance. Do you want to continue?” The exact copy is not an approved Figma specification. The important requirement is informed confirmation without a hard funds restriction.
+
+## 7. Category management
+
+Separate Income and Expense categories in the UI. Keep category names, icons, and protected default indicators. Retain stable default expense identities and add the required income defaults through the approved persistence layer. Use stored category IDs, not a second UI-only list.
+
+| Type | Required defaults |
+| --- | --- |
+| Expense | Food, Transport, Bills, Shopping |
+| Income | Salary, Freelance, Sales, Gift, Other |
+
+Custom creation collects name, icon and type. Require a non-empty trimmed name up to 30 characters. Enforce case-insensitive uniqueness within type across active and inactive categories; the same name may exist in different types. Default categories are protected from rename and deactivation. A custom category deletion action is soft deactivation: it removes availability for new assignments but does not remove the historical record, affect balances or force reassignment. Any UI wording should accurately convey this behavior. No physical delete or mandatory bulk-reassignment dialog.
+
+When the user adds a category with a normalized name/type matching an inactive record, reactivate that record and preserve its original ID, name and icon; a newly supplied icon does not replace the original. Reject an active duplicate. Make successful restoration and errors clear; do not imply a duplicate was created or an icon changed. Preserve existing inactive category labels/icons in history, Details and category filters with historical records. An existing transaction may retain its inactive category as specified in §6.
+
+Offer a Rename action for active custom categories. Prefill the current name and reuse the creation rules for trimmed length and same-type duplicates across active and inactive categories. Show validation feedback and keep the entered name available for retry if the write fails. Keep the previous name visible in the category list until persistence succeeds, then show success feedback and the new linked label in history, Details, filters and reports. Renaming changes the name field. Use Edit Transaction to change an assigned category or transaction type. Category icon and type editing remain deferred.
+
+A specific management-list layout for inactive records or additional restore controls is not required by the approved add-to-reactivate flow. Do not introduce a separate archive-management feature.
+
+## 8. Settings and display currency
+
+Retain Light/Dark theme choices and existing Material theme ownership. The default is Light with USD display. Persist a valid preference before applying it; if persistence fails, keep the previous valid preference and show retryable feedback. Load saved preferences on future SQLite launches.
+
+| Setting | Required behavior |
+| --- | --- |
+| Reporting currency | USD or LBP only; initial USD; no EUR/GBP options in Task 2 |
+| Manual exchange rate | User-defined LBP per 1 USD, positive and finite, exact fixed precision, up to two fractional digits; reject invalid, over-precision or unsupported values |
+| No configured valid rate | Request configuration before enabling LBP; retain USD until a valid selection is persisted |
+| Rate update | Persist valid rate; refresh LBP display; do not rewrite stored financial records |
+| USD read-only amount | Exactly two fractional digits |
+| LBP read-only amount | Nearest whole LBP; half ties away from zero; convert directly from authoritative USD cents |
+
+Always label opening and transaction input as USD. Display currency is not input/storage currency. Apply formatting consistently to Home balance, monthly totals/net, history rows and daily totals, Details, any monetary warning values and both charts when delivered. Do not convert stored amounts, sum rounded display rows to obtain authoritative totals, or assume a market rate. Historical LBP equivalents reflect the current manually configured rate. No live API, automated Sayrafa, historical rate snapshot or additional accounting currencies.
+
+Example from the approved financial contract: $10.50 (1,050 cents) at an illustrative 89,500.50 LBP/USD displays 939,755 LBP (exact equivalent 939,755.25); the stored value is unchanged. Example rate is not a default or market rate. Exact labels and exchange-rate field arrangement remain UI implementation details.
+
+## 9. Historical visual evidence and Flutter translation
+
+The original Task 1 design recorded screenshots for Welcome and Home and accessible preview observations for Dashboard, Categories, Settings, forms and dialogs. No new inspection of the preview was performed. Prior sample values, dates and old prototype controls are not requirements or seed data. The old four-tab layout, symbol-only currency, future-date confirmation, expense action dialog and category reassignment are superseded as applicable by the active contract.
+
+| Visual area | Historical evidence to retain as direction | Unverified / not prescribed |
 | --- | --- | --- |
-| FR-01, FR-04–FR-07 | Add Expense, Edit Expense | Amount, category, date, optional note; validation; future-date confirmation. |
-| FR-02 | Expense Details, Edit Expense | Details → Edit opens a prefilled form; save updates the expense and returns Home. |
-| FR-03 | Expense Details, Home / Expenses | Details → Delete → confirm permanent deletion; on success return Home and refresh history/dashboard. |
-| FR-32 | Welcome | Show only on first launch; persist completion in Hive after Get started and bypass Welcome later. |
-| FR-33 | Home / Expenses, Expense Details | Tapping an expense opens Details with its fields and Edit/Delete actions. |
-| FR-34 | Expense Details | Missing record displays an explicit not-found state with a return-to-Home action. |
-| FR-35 | Add Expense, Edit Expense, Expense Details | Hive lookup/persistence errors show an explicit error and retry path; failed writes preserve current state and avoid false success/navigation. |
-| FR-08–FR-09 | Home / Expenses | Descending, date-grouped history with date headers and per-day totals. |
-| FR-10–FR-12 | Home / Expenses | Filter by one or more categories and date range; show filtered-empty state. |
-| FR-13 | Home / Expenses | Distinct first-time empty state with a hint to add an expense. |
-| FR-14–FR-17 | Dashboard | Current-month total and category pie chart; empty-month state; refresh after CRUD. |
-| FR-18–FR-20, FR-22 | Categories | Protected defaults; custom category name/icon; case-insensitive uniqueness and 30-character limit. |
-| FR-21 | Categories | Block deletion with linked expenses until they are reassigned via a dialog. |
-| FR-23–FR-24 | Settings | Light/dark selection with immediate effect and persistence. |
-| FR-25–FR-27 | Settings; all amount displays | Select USD/EUR/LBP/GBP symbol only; apply consistently without converting amounts; persist preference. |
-| FR-28–FR-31 | All screens / app-wide | Offline-first local data persistence; storage behavior is not a screen-specific visual design. |
-| NFR-03 | All screens | Responsive and usable at widths from 320px to 430px. |
-| NFR-05 | Add Expense, Edit Expense | Inline validation messages below relevant fields. |
+| Color | Purple primary accents, light lavender/off-white surfaces, dark primary text, gray metadata, softly tinted category icons | Exact hex values, semantic tokens, contrast measurements, dark palette |
+| Typography | Large light-weight Welcome headline, strong screen/row titles, small uppercase accent eyebrow, quieter supporting text | Exact font family, weights, sizes, line heights |
+| Layout | Portrait single column, generous spacing, rounded cards/dialogs, date headers, bottom navigation, prominent rounded primary action | Exact gaps, radii, borders, shadows, dimensions and animations |
+| Icons | Simple line-style navigation and category symbols, category-specific tinted tiles; prior category creation icon choices | Exact new icon assets or income icon assignments |
+| Forms | Labelled fields, category choices, date selection, note counter and inline required-field errors | New form geometry, exact wording, focus/keyboard behavior |
+| Charts | Prior accessible contents showed monthly total and spending distribution | New comparison chart design, rendered geometry/legend, visual parity |
 
-## 9. Remaining visual evidence
+Keep the existing violet Material 3 theme, semantic ColorScheme usage, category icon renderer, reusable controls and native navigation where appropriate; no new custom font or unverified styling tokens. Translate the approved intent into Flutter rather than porting browser/React/CSS components. Use signs alongside income/expense colors; check readability in both theme modes. These are implementation guidelines supporting the existing requirements, not newly approved visual measurements.
 
-The live preview established the Welcome and Home appearance in screenshots and exposed Dashboard, Categories, Settings, Add Expense, Edit Expense, and dialogs through accessible page contents and interactions. The following still need visual confirmation before assigning exact specifications:
+## 10. Responsive behavior and feedback
 
-- Exact light/dark semantic colors, font family and metrics, spacing, radii, borders, and shadows.
-- A screenshot of Dashboard to confirm whether the rendered category visualization is the PRD-required pie chart and how its legend is arranged.
-- Rendered empty states (first-time history, filtered history, and empty-month dashboard).
-- The product-required Expense Details screen, its missing-record state, and expense-persistence error presentation; these were not part of the inspected prototype.
-- The dark-mode palette, date picker and future-date confirmation, successful save/delete snackbars, and completed category reassignment.
-- Failure recovery for onboarding, preference writes, and partial category reassignment needs approval; these behaviors were not established by the preview.
-- Layout behavior at 320px and 430px, including keyboard, text scaling, and any long labels.
+Retain the 320–430px usability target (NFR-03) and English user-facing text (NFR-04). Provide clear inline validation (NFR-05). Apply the existing Flutter guidance: safe areas and keyboard insets; independently scrollable tab content where needed; flexible rows/wrapping for long notes, names and large amounts; reachable primary actions; no clipped controls at narrow widths. Avoid obscuring history or final form fields with bottom actions. Check text scaling, adequate tap targets, dark/light readability and dialog usability with the keyboard open. Use existing native widgets where suitable; exact responsive breakpoints beyond the stated target are not prescribed.
 
-These are evidence gaps, not permission to invent requirements. Keep the approved PRD and accepted decisions as the source of truth.
+For all write operations (initialization, transaction CRUD, category lifecycle, settings): preserve user input/state on failure, show a clear retryable error, do not show success or navigate as though persistence succeeded. Apply confirmed preference changes only after successful persistence. Use loading/empty/not-found/error states appropriately; a valid zero or negative balance is not an error. Controller/domain and repository responsibilities remain defined in ARCHITECTURE.md, not duplicated in the UI.
 
-## 10. Implemented design coverage and verification limits
+## 11. Requirements traceability
 
-The approved screen flows are implemented in Flutter: Welcome; date-grouped Home with filters and Add; Expense Details; shared Add/Edit forms; current-month Dashboard; category management; and Settings. The form selector reads persisted default and custom categories, and the selected currency symbol is used consistently in amount displays. Expense Details and persistence/error states follow the PRD/ADRs where the inspected prototype did not provide visual evidence.
+| PRD reference | Design section | Decision reference |
+| --- | --- | --- |
+| FR-01–07, FR-39 | §6 shared form, confirmation | ADR-018, 019, 020, 021, 022; C-03 |
+| FR-08–13, FR-40 | §5 history and filters | ADR-019, 025; C-08 |
+| FR-14–17, FR-38, FR-41 | §2, §4 Home, navigation and charts | ADR-025, 028, 030; C-06 |
+| FR-18–22, FR-42, FR-44 | §7 categories; §5–6 selection | ADR-017, 019, 027; C-07 |
+| FR-23–27, FR-43 | §8 settings and display | ADR-023, 024; C-04; retained ADR-013/016 rules |
+| FR-28–31 | §1, §3, §10 offline, lifecycle and feedback | ADR-026–029; C-05; architecture authority |
+| FR-32, FR-36–37 | §3 first use and Cash | ADR-021, 027; C-02, C-05 |
+| FR-33–35 | §5.3, §6, §10 Details and failures | ADR-020, 029, 032 |
+| NFR-01–02, NFR-06–07 | §1, §5, §6, §10; architecture and QA | ADR-029–032; C-01 |
+| NFR-03–05 | §6, §9–10 responsive forms and language | PRD; retained visual guidance |
 
-The design direction is followed using the existing Material theme and violet/purple accent; this is not a claim that exact Figma color tokens, typography metrics, spacing, radii, dark palette, or screen-by-screen visual parity were measured. The current Android app was not rendered on a device during this milestone, and the Figma Make preview was not re-verified against the final implementation. Previous prototype observations remain evidence of that preview, not current visual acceptance.
+## 12. Verification and implementation status
 
-Automated widget tests cover key screens and interactions, but they do not establish device layout, keyboard behavior, contrast, text scaling, or pixel-level alignment. The outstanding verification status is recorded in `QA.md`.
+All Task 2 behavior above is approved target scope, not evidence of implemented screens or successful tests. The original Task 1 design recorded implementation and widget-test coverage but no final device or pixel-level Figma verification at that milestone. Do not treat the historical preview or widget tests as current Task 2 Android verification.
+
+During feature verification, cover first-use $0 expense with cancel and confirm, relaunch and persisted Cash, history filters and separate daily totals, type-changing edits, delete/deficit confirmation, inactive category retention and restoration, active custom category renaming and failure recovery, exact USD/LBP display and failed writes. Verify both charts after the reporting phase. Check narrow and wide target widths, long values, keyboard/text scaling, light/dark and native device interaction. QA.md will hold the full acceptance plan and actual results, including integration tests and any remaining evidence gaps.
+
+No exact Figma fidelity, physical device measurements, screenshots, successful Task 2 tests or completed implementation are claimed. Genuine screenshots and device verification must be captured as required by the PRD. Exact widget composition, visual labels, comparison chart presentation and implementation paths may be reviewed within their respective approved milestones; they are not reopened business decisions.

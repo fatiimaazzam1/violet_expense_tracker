@@ -1,15 +1,19 @@
-# Proof-of-Concept Record
+# Violet Expense Tracker — Task 2 Proof-of-Concept Record
 
-## Scope and separation
+**Status:** Optional supporting record. No new Task 2 proof-of-concept experiment or result is recorded.
 
-This file records exploratory evidence only. Production behavior and implementation status are documented in `MVP.md`, `ARCHITECTURE.md`, and `QA.md`; production tests are not relabeled as proof-of-concept results.
+## Purpose and scope
 
-## Evidence
+Record a focused technical experiment only when it is useful to investigate an implementation uncertainty. This document is not an active requirements or architecture contract. The approved decisions and their alternatives remain in [DECISIONS.md](DECISIONS.md); the target technical design remains in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-- **Figma Make inspection:** Prior inspection notes are retained in `DESIGN.md`. They include browser-visible screens and interactions, but do not constitute a source-resource export or final visual acceptance of the Flutter implementation.
-- **Package/API research:** `ARCHITECTURE.md` §12 records the resolved Flutter/GetX/Hive/chart/formatting API versions. This confirms dependency/API availability, not runtime behavior.
-- **Standalone runtime POC:** No separate experimental application or runtime POC result is recorded for this milestone.
+No separate proof-of-concept is required before starting each feature. Prior committed research and design-inspection records remain in Git history. They do not establish Task 2 runtime behavior or Drift compatibility.
 
-## Conclusion
+## Experiment record
 
-No separate proof-of-concept result is used to claim MVP functionality. Refer to the current source, automated test results, and remaining platform verification gaps in `docs/QA.md`.
+No Task 2 experiments are recorded at this planning stage.
+
+If a genuine experiment is conducted, record its question, relevant requirement or ADR, approach and environment, actual observations or command results, limitations, and conclusion. Reference reproducible evidence where available. If findings suggest changing an approved decision, request owner approval and update the relevant decision record rather than silently changing the contract.
+
+## Verification boundary
+
+Routine implementation, automated tests and delivery verification belong in [MVP.md](MVP.md) and [QA.md](QA.md), not in this experiment record. Do not relabel production tests as proof-of-concept evidence or claim functionality based on an unexecuted experiment. Update this file only when relevant experimental evidence exists.

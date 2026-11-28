@@ -1,26 +1,14 @@
-# Final Implementation Review
+# Violet Expense Tracker — Task 2 Implementation Review
 
-## Scope assessment
+**Status:** Read-only pre-implementation audit complete. Task 2 implementation, verification and delivery assessment are pending.
 
-The approved PRD v1.1.0 MVP screens and core expense/category/settings flows are implemented. The implementation uses the existing Flutter/GetX/Hive architecture and adds no dependencies. No PRD scope changes are recorded.
+This is the current Task 2 review record. The previous phase's review remains in committed Git history, not in the active contract. Use [PRD.md](PRD.md) §8 for acceptance, [MVP.md](MVP.md) for progress, and [QA.md](QA.md) for actual evidence. Do not infer completed features from approved requirements.
 
-## Completed areas
+## Findings and readiness
 
-- Expense CRUD with stable expense IDs, reactive Home refresh, Details, and confirmed deletion.
-- Home filters and empty/loading/error states.
-- Dashboard calculations and category visualization.
-- Category creation, protected defaults, safe deletion, and reassignment.
-- Onboarding, persisted theme/currency preferences, and retryable persistence failures.
-- Independent controller, Hive service, binding, startup, and screen/widget tests.
-
-## Outstanding verification and delivery items
-
-- Current Figma-to-Flutter pixel-level comparison is not verified; see `DESIGN.md`.
-- A release APK builds successfully, but Android device/emulator installation and execution, physical-device layout/keyboard checks, performance targets, and presentation screenshots are not claimed.
-- iOS build/device verification is not claimed.
-- The Android application ID is still `com.example.violet_expense_tracker`; a final package identifier should be approved before external release.
-- Build and automated verification status must reflect the latest actual commands in `QA.md`.
-
-## Readiness
-
-**Status: Not yet presentation-ready pending delivery verification.** The source implementation and automated verification are necessary but do not replace the Android demonstration, genuine screenshots, and other delivery evidence required by the project brief. Update this conclusion only when those checks have actually been completed.
+- **Documentation consistency.** The audit found agreement on the Phase 1 domain and money rules. ADR-019's phrase “individual category edits remain allowed” was ambiguous. The owner clarified transaction category assignment and separately approved renaming active custom category records under ADR-019. The refinement is traced by FR-44 and QA-30 and remains planned. ADR-020 still governs transaction edits, including transaction type changes.
+- **Repository evidence.** The audit inspected `develop` at `6bd435d`, matching the local `origin/develop` reference, with existing documentation changes. The runtime is Task 1 Flutter/GetX/Hive with expense-only data and `double` amounts. Source, dependencies and tests showed no Task 2 Drift implementation. The 15 Dart test files and the workflow were inspected. CI is configured for `main` and `develop`, with no emulator job.
+- **Financial aggregation dependency.** Phase 2 provides the one-time persisted lifetime aggregate required by Phase 5 to preview the Cash balance. Phase 5 revalidates relevant state before a confirmed commit. Phase 6 reuses the aggregate logic for watched summaries. The milestone order and existing SQL/Dart responsibilities remain in place.
+- **Local verification.** README and QA now list the actual CI commands for non-mutating formatting, analysis flags and coverage. The audit's `git diff --check` passed. Flutter tests, analysis, builds, Android integration and runtime scenarios, performance and delivery evidence were not verified. No Task 2 CI result was observed.
+- **Technical risks and later dependencies.** Check exact arithmetic and overflow, stale confirmation previews, local date/month boundaries, category name normalization, Drift/SQLite and SDK/platform compatibility, and Android tooling. Review the current Android package identifier before external distribution.
+- **Phase 1 readiness.** The storage-independent domain and USD money foundation is technically ready for a scoped plan and explicit owner authorization. Implementation has yet to start.
