@@ -1,7 +1,7 @@
 # Violet Expense Tracker — Architecture and Implementation
 
 **Scope:** Task 2 — offline Income & Cash Tracker (Flutter/Dart, Android and iOS).\
-**Status:** Approved target architecture; implementation and verification pending.\
+**Status:** Phase 1 domain and USD money foundation implemented. Application wiring and persistence remain planned. See QA.md for verification evidence.\
 **Authority:** [PRD.md](PRD.md) v2.0.0 and [DECISIONS.md](DECISIONS.md) (ADR-017–032, applicable inherited rules, C-01–C-08). [DESIGN.md](DESIGN.md) defines presentation; [QA.md](QA.md) records verification. Companion documents must be aligned before implementation.
 
 This document describes how the approved contract is to be realized. It does not introduce new product or architectural decisions. The current Task 1 implementation still uses Flutter, GetX and Hive; preserve its architecture record in Git history. Earlier committed revisions are historical only. When inspecting the repository, distinguish actual implementation from the target below. Report a conflict with the PRD or active decisions rather than silently changing them.
@@ -15,7 +15,7 @@ This document describes how the approved contract is to be realized. It does not
 - Apply reactive queries only where continuing updates are needed. Use GetX observables and targeted `Obx`; `GetBuilder` is not mandatory for Task 2.
 - Implement within the approved scope; Bank accounts, transfers, scheduled transactions, opening-balance correction and advanced reports remain deferred.
 
-The existing checkout must be inspected before the cutover. The previously documented runtime uses Hive; this is a transition constraint, not an active target. No Task 2 implementation or verification is claimed.
+The current runtime starts through Hive. The Phase 1 domain and money code is exercised directly by tests. Runtime adoption follows the staged cutover in MVP.md.
 
 ## 2. Layers, responsibilities and dependency direction
 
@@ -58,17 +58,23 @@ lib/
   bindings/                 # app-wide and route-scoped injection
   controllers/              # transaction, form, category, financial,
                             # settings, onboarding, navigation responsibilities
-  models/                   # domain Transaction, Category, Account, types
+  domain/                   # pure Dart business models and money rules
+    models/                 # Transaction, Category, Account, AppSettings, types
+    money/                  # exact USD amounts and checked financial formulas
+  models/                   # existing Hive models and adapters during the cutover
   repositories/             # contracts and Drift implementations
   database/                 # AppDatabase, tables, DAOs, generated code
   routes/                   # named routes and GetPage entries
-  utils/                    # centralized exact money/date/formatting helpers
+  utils/                    # general-purpose helpers and existing currency formatting
   views/                    # Welcome, shell, Home, Transactions, Categories,
                             # Settings, Transaction Details, shared Add/Edit
   widgets/                  # reusable fields, category icons, dialogs, cards
   services/                 # reuse only if justified by actual responsibilities;
                             # HiveService is not a target persistence dependency
- test/                      # unit, database and widget tests
+test/                       # unit, database and widget tests
+  domain/
+    models/                 # Phase 1 domain model tests
+    money/                  # Phase 1 USD amount and financial formula tests
  integration_test/          # final QA: critical complete app journeys
  docs/                      # current engineering contract and evidence
 ```
@@ -124,6 +130,10 @@ The ERD is logical, not executable SQL. `string`, `date`, `bool`, and `value` de
 | Settings | Logical key/value preferences for theme, reporting currency, exact manual exchange rate and onboarding completion. No assumed market rate. Actual representation follows ADR-027; do not carry over obsolete Hive symbol-only keys as the target contract. |
 
 A transaction belongs to exactly one account and one category; an account/category may have zero or many transactions. There is no separate Income or Expense table, persisted balance/totals table, category snapshot, debt table or transfer table. Opening balance is not a transaction and never appears in normal history or monthly net.
+
+Phase 1 implements these domain values as immutable Dart classes in `lib/domain/models/`. `transaction.dart` holds the movement and its references, `category.dart` holds stable identity and lifecycle flags, and `transaction_type.dart` provides the shared income/expense enum. `account.dart` holds the Cash opening amount. Account and transaction constructors use `lib/domain/money/usd_amount.dart` to validate cents. `app_settings.dart` holds typed preferences and an optional positive rate in hundredths of LBP per USD. Light, USD, an absent rate, and incomplete onboarding are the initial values. An LBP preference requires a configured rate. The domain has no framework or storage imports. The current runtime still loads the original Hive models and adapters.
+
+Constructors validate required values that can be checked from one record. Database relationships, category lifecycle operations including FR-44, and local-calendar date and note rules at the transaction save boundary follow in their respective phases. The domain category holds the editable label separately from the immutable reference used by transactions.
 
 ### 4.3 Integrity and constraints
 
@@ -219,6 +229,8 @@ Use integer USD cents for transaction amounts, opening balance, sums and financi
 
 Integer cents and exact Decimal can both be accurate at the required scale; native Dart integer and SQLite INTEGER/SUM support motivate the approved choice. Checked arithmetic is necessary even for integers. Handle SQL aggregate overflow explicitly, check projected balance/aggregate ranges and conversion intermediates before producing an invalid result or persisting an unsupported financial operation. Do not fall back to `REAL`/floating sums for authoritative calculations. Implementation must demonstrate range safety, including intermediate calculations, rather than assume the input cap alone is enough. Exact safe arithmetic implementation is reviewed in the money/database feature.
 
+`UsdAmount` parses the whole and fractional digits from text, pads the fraction to two digits, and removes leading zeroes before checking the significant digit count. Both text parsing and model construction use the same individual bounds. Malformed text or excess precision raises `FormatException`; an unsupported amount raises `RangeError`. Signed USD display widens the input to `BigInt` before taking its magnitude, then uses integer quotient and remainder to format two digits even at the minimum signed value.
+
 ### 7.2 SQL aggregates and Dart formulas (ADR-028)
 
 Use filtered SQL integer aggregation through Drift for Home: lifetime income and expenses by Cash account, and income/expenses in the current local calendar month. Return the aggregate values, not all movement rows solely for totals. Empty sums are zero; query errors are not zero. Monthly expense distribution uses category identity/label through the relationship, including inactive categories with movements, in final reporting.
@@ -235,6 +247,8 @@ showDeficitWarning = projectedBalance < 0 AND projectedBalance < currentBalance
 ```
 
 For add, old effect = 0. For delete, new effect = 0. For edit, reverse the old persisted effect then apply the proposed effect, even when changing type. No additional transaction is created for the reversal. All formula inputs use USD cents, not rounded display equivalents. The opening balance is excluded from monthly income and net. History filters do not change Home totals or charts.
+
+`lib/domain/money/financial_effects.dart` implements the signed effect, balance, net, projection, and warning predicate as pure Dart functions. Formula operands are widened to `BigInt` before arithmetic. The exact final result is checked against the signed 64-bit range before conversion to `int`. An out-of-range result raises `RangeError`. Exact wider intermediates allow a representable final result. Phase 2 handles overflow in SQL aggregates and Phase 5 handles prospective totals, confirmation, and write-time revalidation.
 
 Use consistent local calendar day/month boundaries for grouping, inclusive date-range filters and current-month queries; the effective stored transaction date determines membership, not creation time or edit time. Refresh/rebind month-dependent queries when the month changes, including returning to the app after a month boundary. Exact date encoding and refresh mechanics are implementation details; test boundaries.
 

@@ -1,7 +1,7 @@
 # Violet Expense Tracker — MVP and Implementation Roadmap
 
 **Target:** Task 2, PRD v2.0.0\
-**Task 2 status:** Planned; implementation and verification not yet recorded.
+**Task 2 status:** Phase 1 domain and money foundation verified locally. Later phases remain planned.
 
 ## 1. Scope and authority
 
@@ -11,11 +11,11 @@ Task 2 extends the offline Flutter/GetX expense tracker into a Cash-only income 
 
 ## 2. Task 2 — implementation roadmap
 
-This is the proposed execution order from ARCHITECTURE.md §12, with milestone gates made explicit. Every phase is currently **Planned**. Milestones may be subdivided into reviewable feature increments; changes to sequencing that affect dependencies or scope require owner review. Requirement references may overlap because business logic, persistence and UI are completed in different phases.
+This roadmap follows ARCHITECTURE.md §12 and records milestone gates and current status. Milestones may be subdivided into reviewable feature increments; changes to sequencing that affect dependencies or scope require owner review. Requirement references may overlap because business logic, persistence and UI are completed in different phases.
 
 | Phase | Scope and deliverable | Depends on | Main references | Status |
 | --- | --- | --- | --- | --- |
-| 1 — Domain and money foundation | Unified Transaction, typed Category, Account and relevant settings/domain contracts; exact USD cents parsing, formatting, range and financial-effect helpers. | Baseline review | FR-01–FR-07, FR-28, FR-36–FR-37; ADR-018, ADR-020, ADR-027, ADR-028 | Planned |
+| 1 — Domain and money foundation | Unified Transaction, typed Category, Account and relevant settings/domain contracts; exact USD cents parsing, formatting, range and financial-effect helpers. | Baseline review | FR-01–FR-07, FR-28, FR-36–FR-39; ADR-018, ADR-020–ADR-021, ADR-027–ADR-028 | Verified locally ([QA §5](QA.md#5-task-2-verification-record)) |
 | 2 — Drift and repository foundation | Compatible dependencies/code generation, versioned four-table schema, constraints, default seeding, DAOs/repository implementations, one database connection and dependency wiring foundation. Provide the Cash lifetime income/expense SQL aggregate and one-time repository access. Select indexes from actual queries. No Hive import. | 1 | FR-07, FR-18, FR-22, FR-28–FR-31, FR-38–FR-39; ADR-026–ADR-031, C-05 | Planned |
 | 3 — Cash and onboarding | Welcome, prefilled USD opening balance, atomic Cash/onboarding completion, startup and retry behavior; reuse persisted account. | 1–2 | FR-29–FR-32, FR-35–FR-37; ADR-027, C-02, C-05 | Planned |
 | 4 — Typed categories | Income/expense defaults and management, active matching categories, protected defaults, active custom category renaming, deactivation, preserved references and reactivation. | 1–2 | FR-10, FR-18–FR-22, FR-42, FR-44; ADR-017, ADR-019, C-07 | Planned |
@@ -59,7 +59,9 @@ For each approved feature or milestone:
 
 Use these progress labels: **Planned** (not started), **In progress**, **Implemented — verification pending**, **Verified** (applicable milestone gates met with evidence), **Blocked** (state the reason). Do not mark a phase Verified merely because code was generated or local tests ran. Note any pending CI, device, performance or cross-feature verification separately. Delivery readiness requires the PRD acceptance criteria, not merely all phase rows marked implemented.
 
-When recording progress, include phase/feature, actual status, relevant changed files or code references, QA evidence reference, and remaining limitations/dependencies. Record commit/CI references only when available. No new Task 2 evidence exists in this planning revision.
+When recording progress, include phase/feature, actual status, relevant changed files or code references, QA evidence reference, and remaining limitations/dependencies. Record commit/CI references only when available.
+
+Phase 1 models and money rules live in `lib/domain/models/` and `lib/domain/money/`, with corresponding tests under `test/domain/`. The existing app still runs through Hive. See [QA.md §5](QA.md#5-task-2-verification-record) for local evidence and [REVIEW.md](REVIEW.md) for remaining cross-phase verification. FR-44 has its domain representation in Phase 1 and its operation and verification in Phase 4.
 
 ## 4. Documentation maintenance rules for Codex
 

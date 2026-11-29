@@ -1,7 +1,7 @@
 # Violet Expense Tracker — Task 2 Quality Assurance
 
 **Scope:** PRD v2.0.0, ADR-017–ADR-032, C-01–C-08.
-**Status:** Planned. No Task 2 tests, CI runs, device checks or performance measurements are recorded in this revision.
+**Status:** Phase 1 local verification recorded. Task 2 delivery verification remains planned.
 
 ## 1. Authority and evidence
 
@@ -22,7 +22,7 @@ Regular CI retains formatting, analysis, automated tests and coverage on pushes 
 
 ## 3. Planned acceptance scenarios
 
-All cases below are **Planned**, not passed. IDs in this table identify QA scenarios, not new requirements. Tests may cover more than one scenario. Feature plans choose the exact test files and implementation.
+The table defines acceptance scenarios and their primary test layers. Section 5 records the portions exercised by each milestone and the checks still pending. Scenario IDs are for traceability.
 
 | Case | Expected behavior | PRD reference | Primary test layer |
 | --- | --- | --- | --- |
@@ -77,12 +77,42 @@ For each feature, record actual date/commit when available, environment, command
 
 | Check | Status | Evidence |
 | --- | --- | --- |
-| Focused and regression tests | Not run | None recorded |
+| Focused and regression tests | Passed locally for Phase 1 | 24 focused tests and 114 full-suite tests after relocation |
 | Drift/SQLite tests | Not run | None recorded |
-| Static analysis / formatting | Not run | None recorded |
+| Static analysis / formatting | Passed locally for Phase 1 | No analyzer issues. All 63 Dart files passed the format check. |
 | CI | Not verified for Task 2 | None recorded |
 | Android integration / manual checks | Not run | None recorded |
 | Performance | Not measured | None recorded |
 | Release artifact / screenshots | Not verified | None recorded |
 
-Task 2 readiness remains unverified. Do not copy the previous phase's test count, APK, CI result or screenshots into this record as current evidence. See REVIEW.md for readiness.
+### Initial Phase 1 evidence — 2026-11-28
+
+Windows x64, Flutter 3.41.5, Dart 3.11.3. Checks ran on the uncommitted Phase 1 working tree based on `e8d1448` on `develop`.
+
+| Command | Actual result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded` with the three original Phase 1 test paths | Passed, 24 tests. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 63 files checked and zero changes. |
+| `flutter analyze --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
+| `flutter test --coverage` | Passed, 114 tests, including the 24 Phase 1 tests. Coverage written to `coverage/lcov.info`. |
+| `git diff --check` | Passed. |
+
+Initial formatting attempts were blocked by SDK tooling. The restricted Dart process could not write its analytics configuration under AppData. A later attempt, launched alongside focused Flutter tests, failed while the SDK wrapper updated `engine.realm`. Running with normal SDK cache access and sequencing the SDK commands resolved both issues.
+
+- `usd_amount_test.dart` covers the unit portions of QA-01, QA-02, and QA-14. Cases include the approved decimal forms, the zero-opening distinction, the cap and one cent above it, malformed or over-precision inputs, oversized strings, and signed formatting at the integer limits.
+- `domain_models_test.dart` covers constructor validation and the domain representation for QA-02, QA-08, QA-09, QA-11, QA-18, QA-20, and QA-30. The category fixtures verify that a label can differ while the same linked identity and attributes are represented. Category operations and their enforcement are later tests.
+- `financial_effects_test.dart` covers the pure calculation portions of QA-12 through QA-15. It checks add, edit and delete projections, both sides of the warning rule, opening balance versus monthly net, both arithmetic range failures, and valid results reached through wide intermediates.
+
+The full suite exercised the current Hive runtime paths. SQLite constraints and aggregation, linked rename behavior, date and note validation at save, confirmation and persistence, and USD/LBP conversion still require their respective phases. CI for the Phase 1 changes, Android checks, performance, and delivery remain pending. See REVIEW.md for readiness.
+
+### Phase 1 domain folder verification — 2026-11-28
+
+Reran the checks on Windows x64 with Flutter 3.41.5 and Dart 3.11.3 after moving business code into `lib/domain/` and its tests into `test/domain/`. The ten files matched their pre-move contents apart from import lines. The original paths were absent, and a search found no obsolete imports or documentation references.
+
+| Command | Actual result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded test/domain` | Passed, 24 tests. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 63 files checked and zero changes. |
+| `flutter analyze --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
+| `flutter test --coverage` | Passed, 114 tests. `coverage/lcov.info` contains records under the new domain paths. |
+| `git diff --check` | Passed. The relocated files also passed a separate LF and whitespace check. |
