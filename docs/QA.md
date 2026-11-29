@@ -1,7 +1,7 @@
 # Violet Expense Tracker — Task 2 Quality Assurance
 
 **Scope:** PRD v2.0.0, ADR-017–ADR-032, C-01–C-08.
-**Status:** Phase 1 local verification recorded. Task 2 delivery verification remains planned.
+**Status:** Phase 1 local and CI verification and Phase 2 local verification are recorded. Phase 2 CI and Task 2 delivery verification are pending.
 
 ## 1. Authority and evidence
 
@@ -77,10 +77,10 @@ For each feature, record actual date/commit when available, environment, command
 
 | Check | Status | Evidence |
 | --- | --- | --- |
-| Focused and regression tests | Passed locally for Phase 1 | 24 focused tests and 114 full-suite tests after relocation |
-| Drift/SQLite tests | Not run | None recorded |
-| Static analysis / formatting | Passed locally for Phase 1 | No analyzer issues. All 63 Dart files passed the format check. |
-| CI | Not verified for Task 2 | None recorded |
+| Focused and regression tests | Passed locally for Phases 1 and 2 | 24 focused Phase 1 tests, 24 focused Phase 2 tests, and 138 full-suite tests after the final audit corrections |
+| Drift/SQLite tests | Passed locally for Phase 2 | 24 focused schema, initialization, repository and binding tests after the final audit corrections |
+| Static analysis / formatting | Passed locally for Phases 1 and 2 | Phase 2 reported no analyzer issues and checked 95 files with zero changes. |
+| CI | Phase 1 passed. Phase 2 pending. | [Run 46222405312](https://github.com/fatiimaazzam1/violet_expense_tracker/actions/runs/46222405312) |
 | Android integration / manual checks | Not run | None recorded |
 | Performance | Not measured | None recorded |
 | Release artifact / screenshots | Not verified | None recorded |
@@ -103,7 +103,7 @@ Initial formatting attempts were blocked by SDK tooling. The restricted Dart pro
 - `domain_models_test.dart` covers constructor validation and the domain representation for QA-02, QA-08, QA-09, QA-11, QA-18, QA-20, and QA-30. The category fixtures verify that a label can differ while the same linked identity and attributes are represented. Category operations and their enforcement are later tests.
 - `financial_effects_test.dart` covers the pure calculation portions of QA-12 through QA-15. It checks add, edit and delete projections, both sides of the warning rule, opening balance versus monthly net, both arithmetic range failures, and valid results reached through wide intermediates.
 
-The full suite exercised the current Hive runtime paths. SQLite constraints and aggregation, linked rename behavior, date and note validation at save, confirmation and persistence, and USD/LBP conversion still require their respective phases. CI for the Phase 1 changes, Android checks, performance, and delivery remain pending. See REVIEW.md for readiness.
+The full suite exercised the existing Hive runtime paths. Linked rename behavior, date and note validation at save, confirmation and persistence, and USD/LBP conversion require their respective phases. See the separate GitHub Actions evidence below. Android checks, performance, and delivery remain pending.
 
 ### Phase 1 domain folder verification — 2026-11-28
 
@@ -116,3 +116,46 @@ Reran the checks on Windows x64 with Flutter 3.41.5 and Dart 3.11.3 after moving
 | `flutter analyze --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
 | `flutter test --coverage` | Passed, 114 tests. `coverage/lcov.info` contains records under the new domain paths. |
 | `git diff --check` | Passed. The relocated files also passed a separate LF and whitespace check. |
+
+### Phase 1 GitHub Actions evidence — 2026-11-29
+
+[Flutter CI run 46222405312](https://github.com/fatiimaazzam1/violet_expense_tracker/actions/runs/46222405312) checked out `f4ba89ad7dc8ba1943ca86caac48ebcb62376ed8` on `develop`, using the Ubuntu runner with stable Flutter 3.50.1. Dependency retrieval, formatting (63 files, zero changes), analysis under the inherited flags, and coverage tests (114 passed) all completed successfully. Analysis reported 24 legacy Flutter Material import deprecation infos.
+
+### Phase 2 local evidence — 2026-11-29
+
+Windows x64 with Flutter 3.41.5 and Dart 3.11.3. The lockfile resolved Drift and `drift_dev` 2.32.1, `drift_flutter` 0.3.1, `build_runner` 2.11.1, SQLite bindings `sqlite3` 3.5.2, `analyzer` 10.0.1, `build` 4.0.7, and `source_gen` 4.2.4. The native query-plan run reported SQLite 3.53.4.
+
+| Command or check | Actual result |
+| --- | --- |
+| `flutter pub get` | Resolved the approved package versions with the existing SDK and without overrides. |
+| `dart run build_runner build` and `dart run drift_dev schema dump lib/database/app_database.dart drift_schemas/` | Restored generated files from their declarations and reproduced the three Dart files and v1 JSON by SHA-256. Both Hive adapter files matched the baseline after scoped generation. |
+| `flutter test --no-pub --reporter expanded test/database test/repositories test/bindings/drift_repository_binding_test.dart` | Passed, 20 tests. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 95 files checked with zero changes. |
+| `flutter analyze --no-fatal-infos --no-fatal-warnings` | Passed, no issues after the fixes below. |
+| `flutter test --coverage` | Passed, 134 tests, including the existing Phase 1 and Hive regressions. Coverage written to `coverage/lcov.info`. |
+| `git diff --check` and LF/whitespace check of new files | Passed. |
+| `EXPLAIN QUERY PLAN` on the actual lifetime SQL and normalized-name lookup | On 20,000 Cash movements after `ANALYZE`, SQLite found Cash through its primary key and scanned `transactions` with and without the candidate account/date/ID index. The name lookup used the unique `(type, name_key)` index. No optional transaction index was added. This was a query-plan comparison, without a performance target measurement. |
+
+- `schema_test.dart` covers v1, amount bounds and storage types, composite category/type integrity, inactive historical references, normalized uniqueness, malformed dates including expressions that return NULL, and Settings and note constraints (QA-02, QA-05, QA-08, QA-09, QA-18, QA-21).
+- `initialization_test.dart` covers stable defaults, repeatable seeding, rollback and retry, and reopening a temporary database with saved records and foreign keys enabled (QA-04, QA-21, QA-26).
+- `drift_repositories_test.dart` covers domain mapping, exact rate storage, and the distinction between absent records, invalid stored data and database read failures (QA-20, QA-22).
+- `cash_lifetime_totals_test.dart` covers absent and empty Cash, exact mixed totals and distinct SQL failures. Both directions reach the signed 64-bit maximum and report overflow through the same production query on a background executor. An isolated temporary table supplies the synthetic limit values while the real v1 table keeps its constraints (QA-14, QA-15, QA-22).
+- `drift_repository_binding_test.dart` covers shared registration, initialization failure, resource closure and retry (QA-21, QA-22).
+
+Initial code generation removed the legacy adapters when the combining builder still included Hive paths. The two files were restored from the baseline and both builders were scoped to `lib/database/`. The first focused run found a collation builder method unavailable in the pinned Drift release. The category key now uses SQLite's default BINARY collation. The next run exposed Drift's background-isolate exception wrapper. The repository now inspects its typed SQLite cause and distinguishes aggregate overflow from unrelated failures. The first full analysis flagged an experimental import and constructor forwarding. The implementation now imports the exception through Drift's isolate API and uses a super parameter for executor injection.
+
+The GitHub Actions workflow is unchanged. Phase 2 still needs run evidence on its Ubuntu/stable job. Android runtime checks, app cutover, confirmed Cash initialization, transaction mutation checks, and reporting verification remain in their scheduled phases.
+
+### Phase 2 final audit verification
+
+Four repository regressions exercise persisted format, argument and range failures, original cause and stack retention, invalid lookup input and propagation of unexpected mapper errors (QA-22). The invalid amount and enum fixtures bypassed check constraints only on their isolated test connection and restored enforcement before reading. The Phase 2 schema and Hive app files matched their prior implementation.
+
+| Command or check | Actual result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded test/database test/repositories test/bindings/drift_repository_binding_test.dart` | Passed, 24 tests. |
+| `dart format --output=none --set-exit-if-changed .` | The first check found a stray leading space in the Drift binding. After correction, the check passed with 95 files and zero changes. |
+| `flutter analyze --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
+| `flutter test --coverage` | Passed, 138 tests, including the existing Hive startup and persistence regressions. Coverage written to `coverage/lcov.info`. |
+| `git diff --check` and LF/whitespace checks of changed and new files | Passed. |
+
+Phase 2 Ubuntu CI remains pending.

@@ -1,13 +1,13 @@
 # Engineering Decision Records — Violet Expense Tracker (Task 2)
 
 **Format:** Based on Michael Nygard's ADR standard; includes business decisions.\
-**Status:** Owner-approved Task 2 decisions BD-01–BD-09, AD-01–AD-07 and C-01–C-08; implementation planned. Compiled document organization is for owner review.\
+**Status:** Owner-approved Task 2 decisions BD-01–BD-09, AD-01–AD-07 and C-01–C-08. Phase 1 is verified locally and in GitHub Actions. Phase 2 passed local checks and its CI is pending. See QA.md for evidence and the register below for implementation status.\
 **Companion contract:** [PRD.md](PRD.md), v2.0.0.\
 **Historical reference:** Task 1 ADR-001–ADR-016 in the committed Git history; not an implementation contract.
 
 ## Authority and scope
 
-This is the active Task 2 decision register. Read it together with the current PRD. It contains the 16 approved Task 2 decisions, the eight approved clarifications and the applicable inherited Task 1 engineering rules. Earlier committed revisions are historical evidence only; their original Accepted statuses do not authorize obsolete behavior. Do not use superseded instructions in Task 2. If current code still uses Hive or expense-only flows, that is the Task 1 baseline, not the target. Do not claim implementation or verification until supported by evidence.
+This is the active Task 2 decision register. Read it together with the current PRD. It contains the 16 approved Task 2 decisions, the eight approved clarifications and the applicable inherited Task 1 engineering rules. Earlier committed revisions are historical evidence only; their original Accepted statuses do not authorize obsolete behavior. Do not use superseded instructions in Task 2. If current code still uses Hive or expense-only flows, that is the Task 1 baseline, not the target. The implementation fields record progress. Each ADR's verification plan describes intended coverage. QA.md records checks that actually ran.
 
 Sources: original Task 1 ADRs supplied by the owner; original Task 2 requirements PDF (pp. 2–3); earlier Task 2 engineering workflow; owner-reported mentor clarifications; latest owner-approved BD/AD decisions and C-01–C-08. Latest explicitly approved decisions override earlier conflicting proposals. Owner acceptance is not independent confirmation of mentor approval. ADR-017–ADR-032 retain their existing cross-reference identifiers; no new decision is introduced by this separation.
 
@@ -40,22 +40,22 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 | ADR | Approved ID | Title | Decision status | Implementation |
 | --- | --- | --- | --- | --- |
-| ADR-017 | BD-01 | Soft-delete categories instead of removing referenced records | Accepted by owner | Planned |
-| ADR-018 | BD-02 | Represent authoritative money as integer USD cents | Accepted by owner | Planned |
-| ADR-019 | BD-03 | Define category lifecycle, reactivation and active custom category renaming | Accepted by owner | Planned |
-| ADR-020 | BD-04 | Allow transaction type edits while preserving identity | Accepted by owner | Planned |
-| ADR-021 | BD-05 | Validate projected balance with a soft warning | Accepted by owner | Planned |
-| ADR-022 | BD-06 | Restrict future dates temporarily | Accepted by owner | Planned |
-| ADR-023 | BD-07 | Persist one user-defined exchange rate | Accepted by owner | Planned |
-| ADR-024 | BD-08 | Use USD accounting and USD/LBP reporting | Accepted by owner | Planned |
-| ADR-025 | BD-09 | Move financial dashboard to Home and schedule reports last | Accepted by owner | Planned |
-| ADR-026 | AD-01 | Choose Drift as SQLite persistence library | Accepted by owner | Planned |
-| ADR-027 | AD-02 | Use a relational schema with database integrity constraints | Accepted by owner | Planned |
-| ADR-028 | AD-03 | Aggregate in SQLite and apply financial formulas in Dart | Accepted by owner | Planned |
-| ADR-029 | AD-04 | Maintain lightweight repositories and GetX dependency injection | Accepted by owner | Planned |
-| ADR-030 | AD-05 | Use reactive queries selectively with GetX | Accepted by owner | Planned |
-| ADR-031 | AD-06 | Use selective indexes and efficient data/UI access | Accepted by owner | Planned |
-| ADR-032 | AD-07 | Verify features with layered tests, error handling and CI | Accepted by owner | Planned |
+| ADR-017 | BD-01 | Soft-delete categories instead of removing referenced records | Accepted by owner | Phase 2 schema preserves inactive links. Deactivation workflow planned. |
+| ADR-018 | BD-02 | Represent authoritative money as integer USD cents | Accepted by owner | Phase 1 exact USD cents and limits verified. Phase 2 SQLite cents and integer sums passed local checks. Workflow integration planned. |
+| ADR-019 | BD-03 | Define category lifecycle, reactivation and active custom category renaming | Accepted by owner | Phase 2 defaults and typed name uniqueness passed local checks. Category lifecycle operations planned. |
+| ADR-020 | BD-04 | Allow transaction type edits while preserving identity | Accepted by owner | Phase 1 typed movement model and signed effect verified. Edit workflow planned. |
+| ADR-021 | BD-05 | Validate projected balance with a soft warning | Accepted by owner | Phase 1 projection and warning predicate verified. Phase 2 lifetime read passed local checks. Confirmation and write-time revalidation planned. |
+| ADR-022 | BD-06 | Restrict future dates temporarily | Accepted by owner | Phase 2 calendar-date storage passed local checks. Future-date validation at save and in the picker planned. |
+| ADR-023 | BD-07 | Persist one user-defined exchange rate | Accepted by owner | Phase 2 exact rate storage and reads passed local checks. Rate entry and updates planned. |
+| ADR-024 | BD-08 | Use USD accounting and USD/LBP reporting | Accepted by owner | Phase 1 USD money foundation verified. Phase 2 stores USD cents and typed preferences. LBP conversion and display planned. |
+| ADR-025 | BD-09 | Move financial dashboard to Home and schedule reports last | Accepted by owner | Planned. |
+| ADR-026 | AD-01 | Choose Drift as SQLite persistence library | Accepted by owner | Phase 2 Drift foundation passed local checks. Phase 2 CI and app cutover pending. |
+| ADR-027 | AD-02 | Use a relational schema with database integrity constraints | Accepted by owner | Phase 2 v1 constraints and seed initialization passed local checks. Cash onboarding planned. |
+| ADR-028 | AD-03 | Aggregate in SQLite and apply financial formulas in Dart | Accepted by owner | Phase 1 Dart formulas verified. Phase 2 lifetime SQL read passed local checks. Watched summaries and mutation checks planned. |
+| ADR-029 | AD-04 | Maintain lightweight repositories and GetX dependency injection | Accepted by owner | Phase 2 repository reads and GetX binding passed local checks. Controller wiring planned. |
+| ADR-030 | AD-05 | Use reactive queries selectively with GetX | Accepted by owner | Phase 2 one-time lifetime read implemented. Reactive subscriptions and UI wiring planned. |
+| ADR-031 | AD-06 | Use selective indexes and efficient data/UI access | Accepted by owner | Phase 2 query plans evaluated. Later query indexes and device performance measurements pending. |
+| ADR-032 | AD-07 | Verify features with layered tests, error handling and CI | Accepted by owner | Phase 1 local checks and CI passed. Phase 2 layered checks passed locally. Phase 2 CI and later integration and device checks pending. |
 
 ---
 
@@ -63,7 +63,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-017: Soft-delete categories instead of removing referenced records (BD-01)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 2 schema preserves inactive links. Deactivation workflow planned.\
 **Product traceability:** PRD FR-20, FR-21.
 
 **Context:** The mentor presented hard deletion with a name snapshot and nullable reference versus deactivation. Task 1 required reassignment.
@@ -82,7 +83,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-018: Represent authoritative money as integer USD cents (BD-02)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 1 exact USD cents and limits verified. Phase 2 SQLite cents and integer sums passed local checks. Workflow integration planned.\
 **Product traceability:** PRD FR-04, FR-26, FR-28, FR-37.
 
 **Context:** The mentor requires two decimal places and asked for a comparison of exact Decimal and integer minor units. USD is the only input/storage currency.
@@ -101,7 +103,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-019: Define inactive category lifecycle and reactivation (BD-03)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 2 defaults and typed name uniqueness passed local checks. Category lifecycle operations planned.\
 **Product traceability:** PRD FR-02, FR-10, FR-18–FR-22, FR-42, FR-44.
 
 **Context:** Soft deletion needs consistent rules for selection, editing, history and adding the same category again.
@@ -122,7 +125,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-020: Allow transaction type edits while preserving identity (BD-04)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 1 typed movement model and signed effect verified. Edit workflow planned.\
 **Product traceability:** PRD FR-02, FR-03, FR-07, FR-33.
 
 **Context:** Users may mistakenly record income instead of expense. Both share one model.
@@ -141,7 +145,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-021: Validate projected balance with a soft warning (BD-05)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 1 projection and warning predicate verified. Phase 2 lifetime read passed local checks. Confirmation and write-time revalidation planned.\
 **Product traceability:** PRD FR-03, FR-38, FR-39; PRD §5.9.
 
 **Context:** The PDF originally blocks expenses above balance. The owner reports mentor clarification allowing negative balances and confirmed saves. The owner approved applying the rule consistently to edits/deletes.
@@ -160,7 +165,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-022: Restrict future dates temporarily (BD-06)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 2 calendar-date storage passed local checks. Future-date validation at save and in the picker planned.\
 **Product traceability:** PRD FR-05.
 
 **Context:** The mentor deferred future-date functionality. Task 1 allowed future expenses with confirmation; the owner approved restricting them for Task 2.
@@ -179,7 +185,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-023: Persist one user-defined exchange rate (BD-07)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 2 exact rate storage and reads passed local checks. Rate entry and updates planned.\
 **Product traceability:** PRD FR-25–FR-27, FR-43.
 
 **Context:** The mentor-approved currency behavior is manual USD-to-LBP reporting conversion, offline.
@@ -198,7 +205,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-024: Use USD accounting and USD/LBP reporting (BD-08)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 1 USD money foundation verified. Phase 2 stores USD cents and typed preferences. LBP conversion and display planned.\
 **Product traceability:** PRD FR-04, FR-25–FR-28, FR-43.
 
 **Context:** The mentor confirmed USD input and LBP balance display; owner approved extending reporting conversion to all read-only financial amounts.
@@ -217,7 +225,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-025: Move financial dashboard to Home and schedule reports last (BD-09)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Planned.\
 **Product traceability:** PRD FR-08–FR-17, FR-38, FR-40, FR-41.
 
 **Context:** Task 2 requires unified history and financial summaries; mentor clarified reports follow core financial data/statistics.
@@ -236,7 +245,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-026: Choose Drift as SQLite persistence library (AD-01)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 2 Drift foundation passed local checks. Phase 2 CI and app cutover pending.\
 **Product traceability:** PRD FR-28–FR-31.
 
 **Context:** Task 2 replaces Hive with SQLite and needs relational queries, reactive state and future schema evolution.
@@ -255,7 +265,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-027: Use a relational schema with database integrity constraints (AD-02)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 2 v1 constraints and seed initialization passed local checks. Cash onboarding planned.\
 **Product traceability:** PRD FR-07, FR-18–FR-22, FR-28, FR-36, FR-42.
 
 **Context:** Unified transactions need stable account/category relationships and protection from invalid records.
@@ -274,7 +285,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-028: Aggregate in SQLite and apply financial formulas in Dart (AD-03)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 1 Dart formulas verified. Phase 2 lifetime SQL read passed local checks. Watched summaries and mutation checks planned.\
 **Product traceability:** PRD FR-14, FR-17, FR-28, FR-38, FR-39; PRD §5.9.
 
 **Context:** Home needs sums and balance without retrieving all transaction rows solely for summaries.
@@ -293,7 +305,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-029: Maintain lightweight repositories and GetX dependency injection (AD-04)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 2 repository reads and GetX binding passed local checks. Controller wiring planned.\
 **Product traceability:** PRD FR-35, NFR-06.
 
 **Context:** Task 1 controllers rely on HiveService. Task 2 needs persistence abstraction and testable application logic.
@@ -312,7 +325,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-030: Use reactive queries selectively with GetX (AD-05)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 2 one-time lifetime read implemented. Reactive subscriptions and UI wiring planned.\
 **Product traceability:** PRD FR-17, NFR-02, NFR-06.
 
 **Context:** Multiple screens must update after database writes without duplicated manual refresh logic.
@@ -331,7 +345,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-031: Use selective indexes and efficient data/UI access (AD-06)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 2 query plans evaluated. Later query indexes and device performance measurements pending.\
 **Product traceability:** PRD NFR-01, NFR-02, NFR-06.
 
 **Context:** Transaction history and financial summaries may grow; optimize useful access paths rather than adding unmeasured complexity.
@@ -350,7 +365,8 @@ The following table specifies the **active Task 2 treatment** of every original 
 
 ## ADR-032: Verify features with layered tests, error handling and CI (AD-07)
 
-**Status:** Accepted by project owner; implementation planned.\
+**Status:** Accepted by project owner.\
+**Implementation:** Phase 1 local checks and CI passed. Phase 2 layered checks passed locally. Phase 2 CI and later integration and device checks pending.\
 **Product traceability:** PRD FR-35, NFR-07; PRD §8.
 
 **Context:** Task 1 has existing tests and green CI reported by owner. New financial rules and persistence need regression protection.
@@ -394,7 +410,7 @@ The earlier workflow used D01–D18 as design proposal identifiers. The mapping 
 
 ### Final owner-approved clarifications
 
-These supplement the accepted ADRs; no new ADR numbers are allocated. All are planned, not implementation evidence.
+These supplement the accepted ADRs without allocating new ADR numbers. Their implementation progress is recorded under the related ADRs and verified against QA.md.
 
 | ID | Accepted clarification | Related ADRs |
 | --- | --- | --- |
@@ -415,7 +431,7 @@ These supplement the accepted ADRs; no new ADR numbers are allocated. All are pl
 | Numeric implementation | Implement approved limits and rounding exactly; review rate storage representation, safe intermediate arithmetic and overflow handling before coding affected behavior. No invented market rate. |
 | Query/index and schema implementation | Confirm precise Drift package versions, physical schema, constraints, query plans and index selection during database work. Logical schema is approved. |
 | Reporting | Both current-month charts are required and scheduled last; precise visual presentation remains an implementation detail. |
-| CI and verification | Android emulator job is planned, not configured/verified here. Historical tests and CI are not Task 2 evidence. |
+| CI and verification | The Android emulator job remains planned. QA.md records phase-specific Task 2 tests and CI evidence. Task 1 results remain historical. |
 
 ## How to add or revise a decision
 

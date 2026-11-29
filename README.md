@@ -4,11 +4,11 @@ Offline personal finance mobile application built with Flutter, Dart and GetX.
 
 ## Current status
 
-The existing implementation is the expense tracker using Hive. The approved Task 2 target extends it to an Income & Cash Tracker with Drift/SQLite, unified income/expense transactions, a Cash opening balance, typed categories with active custom category renaming, Home financial summaries and USD/LBP reporting. These are planned target capabilities, not claims that the current checkout implements them. See [MVP.md](docs/MVP.md) for current progress. No Hive test-data migration is required; do not automatically delete existing Hive files.
+The app currently runs the Hive expense tracker. Task 2 adds the domain and money foundation and a Drift/SQLite repository layer exercised by standalone tests. Cash onboarding, unified transactions, category management, reports and USD/LBP remain scheduled in [MVP.md](docs/MVP.md). The transition keeps existing Hive files intact.
 
 ## Requirements and running the current checkout
 
-- Flutter SDK compatible with the actual Dart constraint in `pubspec.yaml` (previously `^3.11.3`; verify against the checkout).
+- Flutter SDK with Dart `^3.11.3`. See [QA.md](docs/QA.md) for the SDKs used in verification.
 - Android toolchain for Android builds and execution.
 
 From the repository root:
@@ -18,7 +18,18 @@ flutter pub get
 flutter run
 ```
 
-On a fresh install, follow the Welcome flow. Storage and startup behavior follow the current implementation until the approved Task 2 cutover is complete. Update setup instructions when dependencies or required code generation change.
+On a fresh install, follow the current Welcome flow. The app starts through Hive until the approved SQLite cutover.
+
+## Drift code generation
+
+Phase 2 uses Drift and `drift_dev` 2.32.1, `drift_flutter` 0.3.1 and `build_runner` 2.11.1. The generated Dart files and versioned schema are tracked. After changing the database declarations, regenerate from the project root:
+
+```shell
+dart run build_runner build
+dart run drift_dev schema dump lib/database/app_database.dart drift_schemas/
+```
+
+`build.yaml` limits generation to `lib/database/`. Hive still uses the existing `lib/models/*.g.dart` adapters and runtime dependencies. Future migrations should retain the existing v1 snapshot and export each new schema version.
 
 ## Build and validate
 
@@ -30,7 +41,7 @@ flutter test --coverage
 git diff --check
 ```
 
-The formatting, analysis and test commands match the existing GitHub Actions workflow. The formatting check does not rewrite files. Check actual results in [QA.md](docs/QA.md). The APK output path is normally `build/app/outputs/flutter-apk/app-release.apk`; verify the actual artifact and device execution before claiming delivery. No Task 2 build, test, screenshots or device result is asserted here.
+The formatting, analysis and test commands match the existing GitHub Actions workflow. The APK output path is normally `build/app/outputs/flutter-apk/app-release.apk`. See [QA.md](docs/QA.md) for actual test, build and device evidence.
 
 ## Project documentation
 

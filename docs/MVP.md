@@ -1,7 +1,7 @@
 # Violet Expense Tracker — MVP and Implementation Roadmap
 
 **Target:** Task 2, PRD v2.0.0\
-**Task 2 status:** Phase 1 domain and money foundation verified locally. Later phases remain planned.
+**Task 2 status:** Phase 1 verified locally and in GitHub Actions. Phase 2 passed local checks and remains pending CI and final review. Later phases remain planned.
 
 ## 1. Scope and authority
 
@@ -15,8 +15,8 @@ This roadmap follows ARCHITECTURE.md §12 and records milestone gates and curren
 
 | Phase | Scope and deliverable | Depends on | Main references | Status |
 | --- | --- | --- | --- | --- |
-| 1 — Domain and money foundation | Unified Transaction, typed Category, Account and relevant settings/domain contracts; exact USD cents parsing, formatting, range and financial-effect helpers. | Baseline review | FR-01–FR-07, FR-28, FR-36–FR-39; ADR-018, ADR-020–ADR-021, ADR-027–ADR-028 | Verified locally ([QA §5](QA.md#5-task-2-verification-record)) |
-| 2 — Drift and repository foundation | Compatible dependencies/code generation, versioned four-table schema, constraints, default seeding, DAOs/repository implementations, one database connection and dependency wiring foundation. Provide the Cash lifetime income/expense SQL aggregate and one-time repository access. Select indexes from actual queries. No Hive import. | 1 | FR-07, FR-18, FR-22, FR-28–FR-31, FR-38–FR-39; ADR-026–ADR-031, C-05 | Planned |
+| 1 — Domain and money foundation | Unified Transaction, typed Category, Account and relevant settings/domain contracts; exact USD cents parsing, formatting, range and financial-effect helpers. | Baseline review | FR-01–FR-07, FR-28, FR-36–FR-39; ADR-018, ADR-020–ADR-021, ADR-027–ADR-028 | Verified ([QA §5](QA.md#5-task-2-verification-record)) |
+| 2 — Drift and repository foundation | Compatible dependencies/code generation, versioned four-table schema, constraints, default seeding, DAOs/repository implementations, one database connection and dependency wiring foundation. Provide the Cash lifetime income/expense SQL aggregate and one-time repository access. Select indexes from actual queries. No Hive import. | 1 | FR-07, FR-18, FR-22, FR-28–FR-31, FR-38–FR-39; ADR-026–ADR-031, C-05 | Implemented — verification pending (Phase 2 CI and owner review, [QA §5](QA.md#5-task-2-verification-record)) |
 | 3 — Cash and onboarding | Welcome, prefilled USD opening balance, atomic Cash/onboarding completion, startup and retry behavior; reuse persisted account. | 1–2 | FR-29–FR-32, FR-35–FR-37; ADR-027, C-02, C-05 | Planned |
 | 4 — Typed categories | Income/expense defaults and management, active matching categories, protected defaults, active custom category renaming, deactivation, preserved references and reactivation. | 1–2 | FR-10, FR-18–FR-22, FR-42, FR-44; ADR-017, ADR-019, C-07 | Planned |
 | 5 — Unified transaction CRUD | Add/Details/Edit/Delete, stable ID, type changes, field validation, projected balance warning, confirmed writes and recovery. Read a fresh persisted Cash balance with the Phase 2 one-time aggregate and the opening balance to calculate projections. Revalidate relevant persisted state before committing a confirmed mutation. Includes first expense at zero balance. | 1–4 | FR-01–FR-07, FR-33–FR-35, FR-39; ADR-020–ADR-022, ADR-028 | Planned |
@@ -63,6 +63,8 @@ When recording progress, include phase/feature, actual status, relevant changed 
 
 Phase 1 models and money rules live in `lib/domain/models/` and `lib/domain/money/`, with corresponding tests under `test/domain/`. The existing app still runs through Hive. See [QA.md §5](QA.md#5-task-2-verification-record) for local evidence and [REVIEW.md](REVIEW.md) for remaining cross-phase verification. FR-44 has its domain representation in Phase 1 and its operation and verification in Phase 4.
 
+Phase 2 adds `lib/database/`, `lib/repositories/`, `DriftRepositoryBinding` and the v1 schema export. The app still starts with Hive. Read the local Phase 2 evidence in QA.md and the pending CI and Phase 3 authorization in REVIEW.md.
+
 ## 4. Documentation maintenance rules for Codex
 
 Update documentation in the same reviewed feature change when its content is affected. Keep the authoritative contract separate from implementation evidence; do not duplicate the PRD or ADR bodies in status reports. AGENTS.md should carry this rule into every future feature session.
@@ -86,4 +88,4 @@ If no document is affected beyond progress and QA evidence, say so. Never fabric
 
 Follow PRD §9: Bank accounts/transfers, future-dated transactions, advanced reports beyond the two approved charts, opening-balance adjustments/debt model/audit history, native LBP entry or multi-currency accounting, historical/live exchange rates including Sayrafa, category icon/type editing, hard deletion and bulk reassignment, CSV/PDF export, budgets, notifications, multilingual support, cloud sync and login accounts remain outside Task 2. No Hive-to-SQLite migration or destructive cleanup is included.
 
-Automated tests do not establish device usability, genuine presentation screenshots, physical-device performance or exact Figma parity. Record actual evidence in QA.md and final readiness in REVIEW.md. Task 2 is not delivery-verified at this planning stage. The final roadmap and any transition constraints must be checked against the actual repository in the read-only Codex comprehension/consistency review before implementation is authorized.
+Automated tests do not establish device usability, genuine presentation screenshots, physical-device performance or exact Figma parity. Record actual evidence in QA.md and final readiness in REVIEW.md. Task 2 delivery verification remains pending. Check the roadmap and transition constraints against the actual repository before authorizing each subsequent phase.

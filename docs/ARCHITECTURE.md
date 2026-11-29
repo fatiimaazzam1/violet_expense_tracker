@@ -1,7 +1,7 @@
 # Violet Expense Tracker — Architecture and Implementation
 
 **Scope:** Task 2 — offline Income & Cash Tracker (Flutter/Dart, Android and iOS).\
-**Status:** Phase 1 domain and USD money foundation implemented. Application wiring and persistence remain planned. See QA.md for verification evidence.\
+**Status:** Phase 1 domain and USD money foundation and Phase 2 Drift/repository foundation implemented. App startup still uses Hive. See QA.md for verification evidence.\
 **Authority:** [PRD.md](PRD.md) v2.0.0 and [DECISIONS.md](DECISIONS.md) (ADR-017–032, applicable inherited rules, C-01–C-08). [DESIGN.md](DESIGN.md) defines presentation; [QA.md](QA.md) records verification. Companion documents must be aligned before implementation.
 
 This document describes how the approved contract is to be realized. It does not introduce new product or architectural decisions. The current Task 1 implementation still uses Flutter, GetX and Hive; preserve its architecture record in Git history. Earlier committed revisions are historical only. When inspecting the repository, distinguish actual implementation from the target below. Report a conflict with the PRD or active decisions rather than silently changing them.
@@ -15,7 +15,7 @@ This document describes how the approved contract is to be realized. It does not
 - Apply reactive queries only where continuing updates are needed. Use GetX observables and targeted `Obx`; `GetBuilder` is not mandatory for Task 2.
 - Implement within the approved scope; Bank accounts, transfers, scheduled transactions, opening-balance correction and advanced reports remain deferred.
 
-The current runtime starts through Hive. The Phase 1 domain and money code is exercised directly by tests. Runtime adoption follows the staged cutover in MVP.md.
+The current runtime starts through Hive. Tests exercise Phase 1 domain and money code and Phase 2 SQLite and repository composition. Runtime adoption follows the staged cutover in MVP.md.
 
 ## 2. Layers, responsibilities and dependency direction
 
@@ -79,7 +79,7 @@ test/                       # unit, database and widget tests
  docs/                      # current engineering contract and evidence
 ```
 
-The `repositories/` and `database/` directory names are illustrative organization, not extra approved layers. Do not create unused scaffolding or remove legacy source before the relevant cutover is verified. Exact controller splits, file names and method signatures belong to the feature plan (ADR-029). Maintain buildability and relevant regression coverage during incremental changes. Do not commit or push without authorization.
+Phase 2 implements pure Dart interfaces under `lib/repositories/` and their Drift implementations, row mapping and error translation under `lib/repositories/drift/`. `lib/database/` owns the table declarations in `tables/`, the category and transaction DAOs in `daos/`, the native connection factory, seed data and `AppDatabase`. `lib/bindings/drift_repository_binding.dart` assembles these dependencies. `build.yaml` scopes Drift and the combining builder to database sources. Generated files are tracked beside the declarations, and `drift_schemas/drift_schema_v1.json` captures the initial schema. The controller and view entries above describe the target.
 
 ## 4. Domain model and logical relational schema
 
@@ -151,12 +151,23 @@ Constructors validate required values that can be checked from one record. Datab
 
 `isActive` governs new selections, not whether a historical transaction exists. Negative **current** balances are valid; no non-negative-current-balance constraint or hard insufficient-funds check. Checks must be compatible with the approved warning/confirmation rule.
 
-Physical schema generation, SQLite encodings, version number, normalized-name implementation and index definitions are reviewed in the database milestone, as specified by ADR-027/031. Do not infer additional entities or business rules from these technical choices.
+#### Physical schema in Phase 2
+
+Schema version 1 uses four tables. Fields are required except for the two fields identified as nullable below. Type and preference codes are explicit text labels. Flags are SQLite integers checked to 0 or 1.
+
+| Table | Columns and constraints |
+| --- | --- |
+| `accounts` | `id TEXT` primary key fixed to `cash`, nonblank `name TEXT`, `type TEXT` fixed to `cash`, and integer `opening_balance_cents` from 0 to 99,999,999,999. |
+| `categories` | `id TEXT` primary key, trimmed `name TEXT` of 1–30 characters, normalized `name_key TEXT COLLATE BINARY`, `type TEXT` of `income` or `expense`, and nonblank `icon_key TEXT`. `is_default` and `is_active` track lifecycle. Defaults must be active. `UNIQUE(type, name_key)` covers active and inactive rows. `UNIQUE(id, type)` supplies the parent key for the composite transaction reference. |
+| `transactions` | `id TEXT` primary key, `account_id TEXT` referencing `accounts(id)`, and `(category_id TEXT, type TEXT)` referencing `categories(id, type)`. Both references restrict updates to referenced keys and deletes. `amount_cents INTEGER` is checked to 1–99,999,999,999. `local_date TEXT` is a canonical `YYYY-MM-DD` calendar date, checked by pattern and a NULL-safe SQLite date round trip. Nullable `note TEXT` is limited to 200 characters. |
+| `settings` | `id INTEGER` primary key fixed to 1, `theme TEXT` of `light` or `dark`, `reporting_currency TEXT` of `usd` or `lbp`, nullable `lbp_per_usd_hundredths INTEGER` checked positive when present, and `onboarding_completed INTEGER`. The initial values are light, USD, absent rate and incomplete onboarding. LBP requires a saved rate. |
+
+The persisted date represents a civil day and maps to a local `DateTime`. Future-date validation remains part of the transaction save workflow. `normalizeCategoryName()` trims the name, validates its length and derives the lowercase key using Dart's language-independent mapping. Seed inserts and repository name lookups use this function. Future category creation, renaming and migration backfills must use it to derive both fields together. Reactivation must use it to derive the lookup key and then preserve the existing category's ID, name, key and icon. The FK allows an inactive category to keep its historical transactions. Active-category eligibility and default rename protection are enforced in their later write operations.
 
 ### 4.4 Default records and identity
 
 - Expense defaults: Food (`food`), Transport (`transport`), Bills (`bills`), Shopping (`shopping`); preserve these established IDs.
-- Income defaults: Salary, Freelance, Sales, Gift, Other. Use stable seed identities; exact new IDs/icons are implementation details, not invented requirements here.
+- Income defaults: Salary (`salary`, `wallet`), Freelance (`freelance`, `wallet`), Sales (`sales`, `tag`), Gift (`gift`, `tag`), and Other (`other_income`, `category` fallback).
 - Seed defaults idempotently; do not replace existing records or create duplicates on startup. Protect defaults from rename and deactivation.
 - Generate a new identity only for a genuinely new record (the existing project uses `uuid` for custom categories and expenses). Editing a transaction retains its ID. Reactivating a category retains its original ID, name and icon.
 
@@ -173,7 +184,35 @@ Physical schema generation, SQLite encodings, version number, normalized-name im
 
 These are capabilities and logical responsibility groups. They do not prescribe a repository per table, identical DAO/repository APIs, or a specific number of interfaces. Aggregate queries may belong with the transaction/financial repository according to the feature plan. Multi-table atomic initialization must remain within one database operation boundary rather than separate independently committed writes. Repositories return domain data and explicit application outcomes. Read-missing is distinct from a storage error; successful writes are not reported until persistence succeeds.
 
+Phase 2 implements one-time reads through `findCash`, `findById` for categories and transactions, category `findByName`, `getSettings` and `getCashLifetimeTotals`. Category DAO owns normalized lookup and default inserts. Transaction DAO owns movement lookup and the mapped lifetime query. Account and Settings use single-row typed database queries. Missing results return null where allowed. After the read, the row mappers construct the existing domain objects from generated `*Row` records. The mapping boundary translates persisted format, argument and range validation failures to `RepositoryFailureKind.invalidData` and keeps the original cause and stack trace. Missing required Settings is also invalid data. Caller validation runs separately. Storage and aggregate-overflow failures are translated at the query boundary.
+
 ### 5.2 DI lifecycle (retained GetX rules)
+
+Phase 2 supplies `DriftRepositoryBinding.initialize`, which awaits `AppDatabase.initialize` before returning a binding. Registration supplies the same database and all four repository interfaces to GetX. On initialization failure the binding closes the database and propagates the original error. The app-wide caller owns shutdown. The production connection factory uses `drift_flutter` to open `violet_expense_tracker.sqlite` on a background isolate. Tests inject an executor. The current `main.dart` and `AppBinding` still use Hive.
+
+```mermaid
+sequenceDiagram
+    participant O as Phase 2 test or future app owner
+    participant B as DriftRepositoryBinding
+    participant D as AppDatabase
+    participant S as SQLite connection
+    participant R as TransactionRepository
+    participant Q as TransactionDao
+    O->>B: Initialize with one executor
+    B->>D: Await initialization
+    D->>S: Open v1 and verify foreign keys
+    D->>S: Seed categories and Settings in one transaction
+    B-->>O: Initialized binding
+    O->>B: Register shared database and repository interfaces
+    O->>R: getCashLifetimeTotals()
+    R->>Q: Read the mapped lifetime query once
+    Q->>S: Run integer SUM query via AppDatabase
+    S-->>Q: SQL result or error
+    Q-->>R: Typed totals, absent row, or storage error
+    R-->>O: Totals, null for missing Cash, or RepositoryException
+```
+
+The target startup lifecycle will use these responsibilities:
 
 1. `main.dart` initializes Flutter and the shared AppDatabase; prepares repositories, loads SQLite settings and initialization state before selecting the initial route.
 2. `AppBinding` registers the same initialized app-wide dependencies once with `Get.put`, including shared database/repository implementations and preloaded `SettingsController`. Do not initialize another database in a controller or binding.
@@ -217,6 +256,7 @@ Database opening/read failure is an explicit recoverable error, not proof of a f
 - **No Hive-to-SQLite migration or import.** Existing Hive records are confirmed development test data (C-05). Start a fresh SQLite database. Do not use the legacy Hive completion flag to bypass SQLite Cash initialization. No automatic deletion of old Hive files is authorized or needed. Old Hive records/preferences are not imported.
 - Opening balance is prefilled `$0.00`; explicitly confirm zero or a valid non-negative USD amount. After initialization, it remains unchanged in Task 2. No correction/adjustment flow.
 - Seed categories idempotently. Initialize the Cash account and onboarding-completion setting as one atomic unit on confirmation. Failure must not leave partial completion or a duplicate account on retry.
+- In Phase 2, `AppDatabase` creates v1 and checks that foreign keys are enabled on every open. Its explicit initialization transaction inserts the nine defaults and the Settings singleton with conflict handling targeted at their primary keys. It preserves saved rows on retry and rolls back the whole seed batch on another constraint failure. Fresh Phase 2 databases contain no Cash account. A future migration must be explicit and tested against the exported schema.
 - Retain the saved theme and valid reporting preferences across subsequent SQLite launches. Initial defaults are Light and USD. Apply saved theme before the first screen using `GetMaterialApp`; on successful changes use `Get.changeThemeMode`.
 - Use versioned SQLite schema support. Future SQLite schema changes affecting real data require an explicit safe upgrade and migration tests. This is distinct from the rejected Hive import for Task 2.
 - No destructive fallback, automatic database reset or fabricated migration evidence.
@@ -248,7 +288,9 @@ showDeficitWarning = projectedBalance < 0 AND projectedBalance < currentBalance
 
 For add, old effect = 0. For delete, new effect = 0. For edit, reverse the old persisted effect then apply the proposed effect, even when changing type. No additional transaction is created for the reversal. All formula inputs use USD cents, not rounded display equivalents. The opening balance is excluded from monthly income and net. History filters do not change Home totals or charts.
 
-`lib/domain/money/financial_effects.dart` implements the signed effect, balance, net, projection, and warning predicate as pure Dart functions. Formula operands are widened to `BigInt` before arithmetic. The exact final result is checked against the signed 64-bit range before conversion to `int`. An out-of-range result raises `RangeError`. Exact wider intermediates allow a representable final result. Phase 2 handles overflow in SQL aggregates and Phase 5 handles prospective totals, confirmation, and write-time revalidation.
+`lib/domain/money/financial_effects.dart` implements the signed effect, balance, net, projection, and warning predicate as pure Dart functions. Formula operands are widened to `BigInt` before arithmetic. The exact final result is checked against the signed 64-bit range before conversion to `int`. An out-of-range result raises `RangeError`. Exact wider intermediates allow a representable final result.
+
+`TransactionDao.lifetimeTotals` selects the Cash account by ID and left joins its transactions. Two conditional integer `SUM` expressions return income and expense cents. `COALESCE` returns zeros for an existing Cash account without movements. A missing account returns no row. An integer SUM overflow raises an explicit repository failure. Phase 5 must check prospective income and expense totals independently, then check projected balance and revalidate before the confirmed write. Phase 6 can watch the same selectable, which declares both account and transaction table dependencies.
 
 Use consistent local calendar day/month boundaries for grouping, inclusive date-range filters and current-month queries; the effective stored transaction date determines membership, not creation time or edit time. Refresh/rebind month-dependent queries when the month changes, including returning to the app after a month boundary. Exact date encoding and refresh mechanics are implementation details; test boundaries.
 
@@ -400,7 +442,7 @@ Both use the selected reporting currency for displayed amounts and appropriate e
 
 ### 11.1 Performance and query design (ADR-031)
 
-Use SQL aggregation and filtering for summaries and history, selective `watch()`/`get()`, lazy list rendering, targeted `Obx`, and a shared initialized connection. Evaluate indexes for `date`, `accountId`, `categoryId` and `type` against actual query plans (including composite options); do not create all possible indexes or assume a standalone low-selectivity type index is useful. Primary/unique constraint indexes and new indexes have storage and write costs. Avoid redundant reads, writes and stored summary caches. Exact index definitions are reviewed in the database feature with representative query plans. No measured improvement is asserted.
+Use SQL aggregation and filtering for summaries and history, selective `watch()`/`get()`, lazy list rendering, targeted `Obx`, and a shared initialized connection. Phase 2 retains the primary-key and unique-constraint indexes. In a 20,000-movement Cash fixture, SQLite used the account primary key and scanned the transaction table for the lifetime totals with and without the candidate `(account_id, local_date DESC, id DESC)` index. The normalized category lookup used `(type, name_key)`. Evaluate transaction date and category indexes when the corresponding filtered or sorted queries exist. See QA.md for the query-plan evidence.
 
 Retain PRD NFR-01 startup under 3 seconds on mid-range Android, NFR-02 save plus UI update under 500ms (proposed measurement starts at final confirmation, excluding user decision time), and NFR-03 320–430px responsive layouts. Test actual performance; test pass alone is not evidence of timing targets.
 

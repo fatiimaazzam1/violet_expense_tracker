@@ -19,6 +19,8 @@ dependencies:
   # Local Storage 
   hive: ^2.2.3
   hive_flutter: ^1.1.0
+  drift: 2.32.1
+  drift_flutter: 0.3.1
   
   # Dashboard Pie Chart 
   fl_chart: ^0.66.0
@@ -36,9 +38,9 @@ dev_dependencies:
   # Recommended Lints
   flutter_lints: ^6.0.0
   
-  # Code Generation for Hive (TypeAdapters)
-  hive_generator: ^2.0.1
-  build_runner: ^2.4.8
+  # Code generation for SQLite (legacy Hive adapters are checked in)
+  drift_dev: 2.32.1
+  build_runner: 2.11.1
 
 flutter:
   # Ensures Material Icons font is included
