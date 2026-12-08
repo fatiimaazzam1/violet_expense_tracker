@@ -2,10 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../controllers/onboarding_controller.dart';
+import '../repositories/errors/repository_exception.dart';
 import '../routes/app_routes.dart';
 
-class WelcomeView extends GetView<OnboardingController> {
-  const WelcomeView({super.key});
+class WelcomeView extends StatefulWidget {
+  const WelcomeView({super.key}); //key for distinguishing between widgets
+
+  // Creates the State object associated with WelcomeView.
+  @override
+  State<WelcomeView> createState() => _WelcomeViewState();
+}
+
+// Keeps the TextEditingController alive while the screen
+// exists and disposes it when the screen is removed.
+class _WelcomeViewState extends State<WelcomeView> {
+  final _amount = TextEditingController(text: '0.00');
+  late final _controller =
+      Get.find<
+        OnboardingController
+      >(); // Retrieves the registered onboarding controller on first use.
+
+  @override
+  void dispose() {
+    // Release the text controller's resources used by TextEditingController
+    _amount.dispose();
+    // Complete the parent State's lifecycle cleanup.
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,14 +86,36 @@ class WelcomeView extends GetView<OnboardingController> {
                   ),
                 ),
                 const SizedBox(height: 24),
+                Obx(
+                  () => TextFormField(
+                    key: const Key('welcome.openingBalance'),
+                    controller: _amount,
+                    // Prevents editing the opening balance while saving.
+                    readOnly: _controller.isSaving.value,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Cash opening balance (USD)',
+                      prefixText: r'$ ',
+                      prefixIcon: const Icon(Icons.payments_outlined),
+                      errorText: _controller.openingBalanceError.value,
+                      errorMaxLines: 2,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
                 Obx(() {
-                  if (controller.error.value == null) {
+                  final error = _controller.saveError.value;
+                  if (error == null) {
                     return const SizedBox.shrink();
                   }
                   return Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
-                      'Could not save your setup. You are still on this screen; please retry.',
+                      error == RepositoryFailureKind.invalidData
+                          ? 'Saved Cash setup is inconsistent. Please retry.'
+                          : 'Could not save your opening balance. Please retry.',
                       key: const Key('welcome.saveError'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: theme.colorScheme.error),
@@ -80,9 +125,9 @@ class WelcomeView extends GetView<OnboardingController> {
                 const SizedBox(height: 12),
                 Obx(
                   () => FilledButton(
-                    key: const Key('welcome.getStarted'),
-                    onPressed: controller.isSaving.value ? null : _getStarted,
-                    child: controller.isSaving.value
+                    key: const Key('welcome.confirmOpeningBalance'),
+                    onPressed: _controller.isSaving.value ? null : _confirm,
+                    child: _controller.isSaving.value
                         ? const SizedBox(
                             width: 20,
                             height: 20,
@@ -91,12 +136,12 @@ class WelcomeView extends GetView<OnboardingController> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Get started'),
+                        : const Text('Confirm opening balance'),
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'No account needed. Your data stays on this device.',
+                  'Your data stays on this device.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall,
                 ),
@@ -108,11 +153,13 @@ class WelcomeView extends GetView<OnboardingController> {
     );
   }
 
-  Future<void> _getStarted() async {
-    if (!await controller.completeOnboarding()) {
-      return;
-    }
-    Get.offAllNamed<void>(AppRoutes.home);
+  //Recieves the user input and sends to controller
+  Future<void> _confirm() async {
+    FocusScope.of(context).unfocus();
+    final saved = await _controller.completeOnboarding(_amount.text);
+    if (saved && mounted) {
+      Get.offAllNamed<void>(AppRoutes.home);
+    } //mounted tell us the current lifecycle status <> dispose cleanup after screen is removed
   }
 }
 

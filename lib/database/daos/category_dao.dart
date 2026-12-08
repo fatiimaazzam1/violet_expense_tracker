@@ -2,10 +2,10 @@
 import 'package:drift/drift.dart';
 
 import '../app_database.dart';
-import '../category_name.dart';
-import '../default_categories.dart';
-import '../storage_codes.dart';
-import '../tables/categories.dart';
+import '../utils/category_name.dart';
+import '../seeds/default_categories.dart';
+import '../utils/storage_codes.dart';
+import '../tables/transactions.dart';
 
 part 'category_dao.g.dart';
 
@@ -13,17 +13,17 @@ part 'category_dao.g.dart';
 class CategoryDao extends DatabaseAccessor<AppDatabase>
     with _$CategoryDaoMixin {
   CategoryDao(super.attachedDatabase);
-
+  // Retrieves a category by its unique ID.
   Future<CategoryRow?> findById(String id) =>
       (select(categories)..where((row) => row.id.equals(id))).getSingleOrNull();
-
+  // Finds a category by type and normalized name,
+  // including inactive categories.
   Future<CategoryRow?> findByNameKey(String type, String nameKey) =>
       (select(categories)..where(
             (row) => row.type.equals(type) & row.nameKey.equals(nameKey),
           ))
           .getSingleOrNull();
 
-  /// The caller supplies the transaction covering all seed writes.
   Future<void> seedDefaults() async {
     for (final seed in defaultCategories) {
       final normalized = normalizeCategoryName(seed.name);
@@ -32,12 +32,16 @@ class CategoryDao extends DatabaseAccessor<AppDatabase>
           id: seed.id,
           name: normalized.name,
           nameKey: normalized.key,
-          type: transactionTypeCode(seed.type),
+          type: transactionTypeCode(
+            seed.type,
+          ), //domain enum converted into a storage String
           iconKey: seed.iconKey,
           isDefault: true,
           isActive: true,
         ),
-        onConflict: DoNothing(target: [categories.id]),
+        onConflict: DoNothing(
+          target: [categories.id], //itempotent
+        ), //dont insert same default category repeadetly if AppDatabase.initialize execute the seeding opertion every thime app starts
       );
     }
   }

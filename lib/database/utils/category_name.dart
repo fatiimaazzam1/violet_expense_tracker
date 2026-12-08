@@ -8,3 +8,5 @@
   }
   return (name: name, key: name.toLowerCase());
 }
+
+//input validation when searching a category

@@ -1,7 +1,7 @@
 import '../../database/app_database.dart';
-import '../../database/storage_codes.dart';
+import '../../database/utils/storage_codes.dart';
 import '../../domain/models/app_settings.dart';
-import '../settings_repository.dart';
+import '../contracts/settings_repository.dart';
 import 'read_from_database.dart';
 import 'row_mappers.dart';
 

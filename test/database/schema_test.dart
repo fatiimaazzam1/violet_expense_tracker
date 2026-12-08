@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:violet_expense_tracker/database/app_database.dart';
@@ -97,34 +98,40 @@ void main() {
     },
   );
 
-  test('enforces Cash identity, integer cents and individual bounds', () async {
-    const max = UsdAmount.maxIndividualCents;
-    await expectLater(insertCash(db, openingBalanceCents: -1), sqliteFailure);
-    await expectLater(
-      insertCash(db, openingBalanceCents: max + 1),
-      sqliteFailure,
-    );
-    await expectLater(
-      db.customStatement(
-        "INSERT INTO accounts VALUES ('other', 'Cash', 'cash', 0)",
-      ),
-      sqliteFailure,
-    );
-    await expectLater(
-      db.customStatement(
-        "INSERT INTO accounts VALUES ('cash', 'Cash', 'cash', 0.5)",
-      ),
-      sqliteFailure,
-    );
-    await insertCash(db, openingBalanceCents: max);
-    await expectLater(insertCash(db), sqliteFailure);
-    for (final amount in [0, -1, max + 1, 2.5]) {
-      await expectLater(insertMovement(db, amount: amount), sqliteFailure);
-    }
-    await insertMovement(db, amount: 1);
-    await insertMovement(db, id: 'max', amount: max);
-    expect((await db.select(db.transactions).get()).length, 2);
-  });
+  test(
+    'enforces Cash identity, USD text format and individual bounds',
+    () async {
+      final max = UsdAmount.maxAmount;
+      await expectLater(
+        insertCash(db, openingBalance: Decimal.parse('-0.01')),
+        sqliteFailure,
+      );
+      await expectLater(
+        insertCash(db, openingBalance: max + Decimal.parse('0.01')),
+        sqliteFailure,
+      );
+      await expectLater(
+        db.customStatement(
+          "INSERT INTO accounts VALUES ('other', 'Cash', 'cash', '0.00')",
+        ),
+        sqliteFailure,
+      );
+      await expectLater(
+        db.customStatement(
+          "INSERT INTO accounts VALUES ('cash', 'Cash', 'cash', '0.5')",
+        ),
+        sqliteFailure,
+      );
+      await insertCash(db, openingBalance: max);
+      await expectLater(insertCash(db), sqliteFailure);
+      for (final amount in ['0.00', '-0.01', '1000000000.00', '2.500']) {
+        await expectLater(insertMovement(db, amount: amount), sqliteFailure);
+      }
+      await insertMovement(db, amount: '0.01');
+      await insertMovement(db, id: 'max', amount: '999999999.99');
+      expect((await db.select(db.transactions).get()).length, 2);
+    },
+  );
 
   test(
     'rejects malformed and impossible dates including NULL validation',
@@ -165,15 +172,15 @@ void main() {
   });
 
   test(
-    'Settings guards singleton, enum, integer rate and onboarding flag',
+    'Settings guards singleton, enum, decimal rate and onboarding flag',
     () async {
       for (final statement in [
         'INSERT INTO settings (id) VALUES (2)',
         "UPDATE settings SET theme = 'system'",
         "UPDATE settings SET reporting_currency = 'eur'",
         "UPDATE settings SET reporting_currency = 'lbp'",
-        'UPDATE settings SET lbp_per_usd_hundredths = 0',
-        'UPDATE settings SET lbp_per_usd_hundredths = 0.5',
+        "UPDATE settings SET lbp_per_usd = '0.00'",
+        "UPDATE settings SET lbp_per_usd = '89500.555'",
         'UPDATE settings SET onboarding_completed = 2',
       ]) {
         await expectLater(db.customStatement(statement), sqliteFailure);

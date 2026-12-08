@@ -4,7 +4,7 @@ Offline personal finance mobile application built with Flutter, Dart and GetX.
 
 ## Current status
 
-The app currently runs the Hive expense tracker. Task 2 adds the domain and money foundation and a Drift/SQLite repository layer exercised by standalone tests. Cash onboarding, unified transactions, category management, reports and USD/LBP remain scheduled in [MVP.md](docs/MVP.md). The transition keeps existing Hive files intact.
+The app uses Drift/SQLite for Cash onboarding. The existing expense shell and its preferences still use Hive during the staged cutover. Unified transactions, typed category management, reports and USD/LBP are scheduled in [MVP.md](docs/MVP.md). Existing Hive data stays in place.
 
 ## Requirements and running the current checkout
 
@@ -18,7 +18,7 @@ flutter pub get
 flutter run
 ```
 
-On a fresh install, follow the current Welcome flow. The app starts through Hive until the approved SQLite cutover.
+On first SQLite use, confirm the USD opening balance on Welcome. It starts at `$0.00`. The app saves the Cash account and setup completion together, then opens the existing expense shell. Later launches reuse the saved amount and skip setup. The opening balance creates no expense or income history entry.
 
 ## Drift code generation
 

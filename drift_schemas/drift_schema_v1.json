@@ -46,14 +46,18 @@
             "dsl_features": []
           },
           {
-            "name": "opening_balance_cents",
-            "getter_name": "openingBalanceCents",
-            "moor_type": "int",
+            "name": "opening_balance",
+            "getter_name": "openingBalance",
+            "moor_type": "string",
             "nullable": false,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": []
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DecimalConverter()",
+              "dart_type_name": "Decimal"
+            }
           }
         ],
         "is_virtual": false,
@@ -62,7 +66,7 @@
           "CHECK (id = 'cash')",
           "CHECK (length(trim(name)) > 0)",
           "CHECK (type = 'cash')",
-          "CHECK (typeof(opening_balance_cents) = 'integer' AND opening_balance_cents BETWEEN 0 AND 99999999999)"
+          "CHECK (typeof(opening_balance) = 'text' AND instr(opening_balance, char(0)) = 0 AND length(opening_balance) BETWEEN 4 AND 12 AND substr(opening_balance, -3, 1) = '.' AND substr(opening_balance, 1, length(opening_balance) - 3) NOT GLOB '*[^0-9]*' AND substr(opening_balance, -2) GLOB '[0-9][0-9]' AND (length(opening_balance) = 4 OR substr(opening_balance, 1, 1) <> '0'))"
         ],
         "explicit_pk": [
           "id"
@@ -249,14 +253,18 @@
             "dsl_features": []
           },
           {
-            "name": "amount_cents",
-            "getter_name": "amountCents",
-            "moor_type": "int",
+            "name": "amount",
+            "getter_name": "amount",
+            "moor_type": "string",
             "nullable": false,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": []
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DecimalConverter()",
+              "dart_type_name": "Decimal"
+            }
           },
           {
             "name": "local_date",
@@ -284,9 +292,9 @@
         "constraints": [
           "CHECK (length(trim(id)) > 0)",
           "CHECK (type IN ('income', 'expense'))",
-          "CHECK (typeof(amount_cents) = 'integer' AND amount_cents BETWEEN 1 AND 99999999999)",
-          "CHECK (local_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(local_date, '+0 days') IS local_date)",
-          "CHECK (note IS NULL OR (instr(note, char(0)) = 0 AND length(note) <= 200))",
+          "CHECK (typeof(amount) = 'text' AND instr(amount, char(0)) = 0 AND length(amount) BETWEEN 4 AND 12 AND trim(amount, '0123456789') = '.' AND substr(amount, -3, 1) = '.' AND (length(amount) = 4 OR substr(amount, 1, 1) != '0') AND amount != '0.00')",
+          "CHECK (length(local_date) = 10 AND date(local_date, '+0 days') IS local_date)",
+          "CHECK (note IS NULL OR (length(note) <= 200 AND instr(note, char(0)) = 0))",
           "FOREIGN KEY (category_id, type) REFERENCES categories (id, type) ON DELETE RESTRICT ON UPDATE RESTRICT"
         ],
         "explicit_pk": [
@@ -333,14 +341,18 @@
             "dsl_features": []
           },
           {
-            "name": "lbp_per_usd_hundredths",
-            "getter_name": "lbpPerUsdHundredths",
-            "moor_type": "int",
+            "name": "lbp_per_usd",
+            "getter_name": "lbpPerUsd",
+            "moor_type": "string",
             "nullable": true,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": []
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DecimalConverter()",
+              "dart_type_name": "Decimal"
+            }
           },
           {
             "name": "onboarding_completed",
@@ -363,8 +375,8 @@
           "CHECK (id = 1)",
           "CHECK (theme IN ('light', 'dark'))",
           "CHECK (reporting_currency IN ('usd', 'lbp'))",
-          "CHECK (lbp_per_usd_hundredths IS NULL OR (typeof(lbp_per_usd_hundredths) = 'integer' AND lbp_per_usd_hundredths > 0))",
-          "CHECK (reporting_currency <> 'lbp' OR lbp_per_usd_hundredths IS NOT NULL)"
+          "CHECK (lbp_per_usd IS NULL OR (typeof(lbp_per_usd) = 'text' AND instr(lbp_per_usd, char(0)) = 0 AND length(lbp_per_usd) >= 4 AND trim(lbp_per_usd, '0123456789') = '.' AND substr(lbp_per_usd, -3, 1) = '.' AND (length(lbp_per_usd) = 4 OR substr(lbp_per_usd, 1, 1) != '0') AND lbp_per_usd != '0.00'))",
+          "CHECK (reporting_currency != 'lbp' OR lbp_per_usd IS NOT NULL)"
         ],
         "explicit_pk": [
           "id"
@@ -378,7 +390,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"accounts\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"type\" TEXT NOT NULL, \"opening_balance_cents\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), CHECK (id = 'cash'), CHECK (length(trim(name)) > 0), CHECK (type = 'cash'), CHECK (typeof(opening_balance_cents) = 'integer' AND opening_balance_cents BETWEEN 0 AND 99999999999));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"accounts\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"type\" TEXT NOT NULL, \"opening_balance\" TEXT NOT NULL, PRIMARY KEY (\"id\"), CHECK (id = 'cash'), CHECK (length(trim(name)) > 0), CHECK (type = 'cash'), CHECK (typeof(opening_balance) = 'text' AND instr(opening_balance, char(0)) = 0 AND length(opening_balance) BETWEEN 4 AND 12 AND substr(opening_balance, -3, 1) = '.' AND substr(opening_balance, 1, length(opening_balance) - 3) NOT GLOB '*[^0-9]*' AND substr(opening_balance, -2) GLOB '[0-9][0-9]' AND (length(opening_balance) = 4 OR substr(opening_balance, 1, 1) <> '0')));"
         }
       ]
     },
@@ -396,7 +408,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"transactions\" (\"id\" TEXT NOT NULL, \"account_id\" TEXT NOT NULL REFERENCES accounts (id) ON UPDATE RESTRICT ON DELETE RESTRICT, \"category_id\" TEXT NOT NULL, \"type\" TEXT NOT NULL, \"amount_cents\" INTEGER NOT NULL, \"local_date\" TEXT NOT NULL, \"note\" TEXT NULL, PRIMARY KEY (\"id\"), CHECK (length(trim(id)) > 0), CHECK (type IN ('income', 'expense')), CHECK (typeof(amount_cents) = 'integer' AND amount_cents BETWEEN 1 AND 99999999999), CHECK (local_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(local_date, '+0 days') IS local_date), CHECK (note IS NULL OR (instr(note, char(0)) = 0 AND length(note) <= 200)), FOREIGN KEY (category_id, type) REFERENCES categories (id, type) ON DELETE RESTRICT ON UPDATE RESTRICT);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"transactions\" (\"id\" TEXT NOT NULL, \"account_id\" TEXT NOT NULL REFERENCES accounts (id) ON UPDATE RESTRICT ON DELETE RESTRICT, \"category_id\" TEXT NOT NULL, \"type\" TEXT NOT NULL, \"amount\" TEXT NOT NULL, \"local_date\" TEXT NOT NULL, \"note\" TEXT NULL, PRIMARY KEY (\"id\"), CHECK (length(trim(id)) > 0), CHECK (type IN ('income', 'expense')), CHECK (typeof(amount) = 'text' AND instr(amount, char(0)) = 0 AND length(amount) BETWEEN 4 AND 12 AND trim(amount, '0123456789') = '.' AND substr(amount, -3, 1) = '.' AND (length(amount) = 4 OR substr(amount, 1, 1) != '0') AND amount != '0.00'), CHECK (length(local_date) = 10 AND date(local_date, '+0 days') IS local_date), CHECK (note IS NULL OR (length(note) <= 200 AND instr(note, char(0)) = 0)), FOREIGN KEY (category_id, type) REFERENCES categories (id, type) ON DELETE RESTRICT ON UPDATE RESTRICT);"
         }
       ]
     },
@@ -405,7 +417,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" INTEGER NOT NULL, \"theme\" TEXT NOT NULL DEFAULT 'light', \"reporting_currency\" TEXT NOT NULL DEFAULT 'usd', \"lbp_per_usd_hundredths\" INTEGER NULL, \"onboarding_completed\" INTEGER NOT NULL DEFAULT 0 CHECK (\"onboarding_completed\" IN (0, 1)), PRIMARY KEY (\"id\"), CHECK (id = 1), CHECK (theme IN ('light', 'dark')), CHECK (reporting_currency IN ('usd', 'lbp')), CHECK (lbp_per_usd_hundredths IS NULL OR (typeof(lbp_per_usd_hundredths) = 'integer' AND lbp_per_usd_hundredths > 0)), CHECK (reporting_currency <> 'lbp' OR lbp_per_usd_hundredths IS NOT NULL));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"settings\" (\"id\" INTEGER NOT NULL, \"theme\" TEXT NOT NULL DEFAULT 'light', \"reporting_currency\" TEXT NOT NULL DEFAULT 'usd', \"lbp_per_usd\" TEXT NULL, \"onboarding_completed\" INTEGER NOT NULL DEFAULT 0 CHECK (\"onboarding_completed\" IN (0, 1)), PRIMARY KEY (\"id\"), CHECK (id = 1), CHECK (theme IN ('light', 'dark')), CHECK (reporting_currency IN ('usd', 'lbp')), CHECK (lbp_per_usd IS NULL OR (typeof(lbp_per_usd) = 'text' AND instr(lbp_per_usd, char(0)) = 0 AND length(lbp_per_usd) >= 4 AND trim(lbp_per_usd, '0123456789') = '.' AND substr(lbp_per_usd, -3, 1) = '.' AND (length(lbp_per_usd) = 4 OR substr(lbp_per_usd, 1, 1) != '0') AND lbp_per_usd != '0.00')), CHECK (reporting_currency != 'lbp' OR lbp_per_usd IS NOT NULL));"
         }
       ]
     }

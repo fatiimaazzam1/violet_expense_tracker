@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
-import 'package:violet_expense_tracker/controllers/onboarding_controller.dart';
 import 'package:violet_expense_tracker/controllers/settings_controller.dart';
 import 'package:violet_expense_tracker/services/hive_service.dart';
 
@@ -72,19 +71,5 @@ void main() {
       Theme.of(tester.element(find.byType(Scaffold))).brightness,
       Brightness.dark,
     );
-  });
-
-  test('onboarding completion reports storage failure and can retry', () async {
-    final service = FakeHiveService();
-    final controller = OnboardingController(service);
-    service.saveSettingFailure = HiveError('Simulated settings write failure.');
-
-    expect(await controller.completeOnboarding(), isFalse);
-    expect(service.settings, isEmpty);
-    expect(controller.error.value, isA<HiveError>());
-
-    service.saveSettingFailure = null;
-    expect(await controller.completeOnboarding(), isTrue);
-    expect(service.settings[HiveService.onboardingCompletedKey], isTrue);
   });
 }

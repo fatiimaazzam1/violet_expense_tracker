@@ -1,11 +1,11 @@
-//storage independent error handling for repository layer
-enum RepositoryFailureKind { storage, invalidData, aggregateOverflow }
+// Storage-independent error handling for the repository layer.
+enum RepositoryFailureKind { storage, invalidData }
 
 final class RepositoryException implements Exception {
   const RepositoryException({
-    required this.operation,
-    required this.kind,
-    required this.cause,
+    required this.operation, //findCash
+    required this.kind, //storage
+    required this.cause, //sqliteexception..
   });
 
   final String operation;

@@ -1,10 +1,11 @@
+import 'package:decimal/decimal.dart';
 import '../money/usd_amount.dart';
 import 'transaction_type.dart';
 
 final class Transaction {
   Transaction({
     required this.id,
-    required this.amountCents,
+    required this.amount,
     required this.type,
     required this.accountId,
     required this.categoryId,
@@ -28,11 +29,13 @@ final class Transaction {
         'A category is required.',
       );
     }
-    UsdAmount.validateTransaction(amountCents);
+    UsdAmount.validateTransaction(
+      amount,
+    ); //if UI validation is bypassed, this will validate the amount of the transaction (testing on postman for example)
   }
 
   final String id;
-  final int amountCents;
+  final Decimal amount;
   final TransactionType type;
   final String accountId;
   final String categoryId;

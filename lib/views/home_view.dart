@@ -1,10 +1,13 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../controllers/cash_balance_controller.dart';
 import '../controllers/category_controller.dart';
 import '../controllers/expense_controller.dart';
 import '../controllers/settings_controller.dart';
+import '../domain/money/usd_amount.dart';
 import '../models/category.dart';
 import '../models/expense.dart';
 import '../routes/app_routes.dart';
@@ -16,6 +19,7 @@ class HomeView extends GetView<ExpenseController> {
 
   @override
   Widget build(BuildContext context) {
+    final cashBalanceController = Get.find<CashBalanceController>();
     final categoryController = Get.find<CategoryController>();
     final settingsController = Get.find<SettingsController>();
     final theme = Theme.of(context);
@@ -58,6 +62,10 @@ class HomeView extends GetView<ExpenseController> {
               ),
             ],
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: _CashBalanceCard(controller: cashBalanceController),
         ),
         Expanded(
           child: Obx(() {
@@ -146,6 +154,143 @@ class HomeView extends GetView<ExpenseController> {
 
   void _openAddExpense() {
     Get.toNamed<void>(AppRoutes.addExpense);
+  }
+}
+
+class _CashBalanceCard extends StatelessWidget {
+  const _CashBalanceCard({required this.controller});
+
+  final CashBalanceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      key: const Key('home.cashBalanceCard'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Obx(() {
+          if (controller.isLoading.value) {
+            return const Row(
+              key: Key('home.cashBalanceLoading'),
+              children: <Widget>[
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 12),
+                Text('Loading Cash balance...'),
+              ],
+            );
+          }
+
+          if (controller.loadError.value != null) {
+            return Column(
+              key: const Key('home.cashBalanceError'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('Could not load the Cash balance.'),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  key: const Key('home.cashBalanceRetry'),
+                  onPressed: controller.loadCashBalance,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                ),
+              ],
+            );
+          }
+
+          if (controller.isMissingAccount.value) {
+            return const Row(
+              key: Key('home.cashBalanceMissing'),
+              children: <Widget>[
+                Icon(Icons.account_balance_wallet_outlined),
+                SizedBox(width: 8),
+                Text('Cash account is unavailable.'),
+              ],
+            );
+          }
+
+          final balance = controller.balance.value;
+          final income = controller.lifetimeIncome.value;
+          final expense = controller.lifetimeExpense.value;
+          if (balance == null || income == null || expense == null) {
+            return const Text(
+              'Cash balance is unavailable.',
+              key: Key('home.cashBalanceUnavailable'),
+            );
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('Cash balance', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              Text(
+                UsdAmount.format(balance),
+                key: const Key('home.cashBalance'),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _CashBalanceTotal(
+                      label: 'Total income',
+                      amount: income,
+                      valueKey: const Key('home.cashIncome'),
+                    ),
+                  ),
+                  Expanded(
+                    child: _CashBalanceTotal(
+                      label: 'Total expenses',
+                      amount: expense,
+                      valueKey: const Key('home.cashExpenses'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+}
+
+class _CashBalanceTotal extends StatelessWidget {
+  const _CashBalanceTotal({
+    required this.label,
+    required this.amount,
+    required this.valueKey,
+  });
+
+  final String label;
+  final Decimal amount;
+  final Key valueKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(label, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 2),
+        Text(
+          UsdAmount.format(amount),
+          key: valueKey,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
   }
 }
 

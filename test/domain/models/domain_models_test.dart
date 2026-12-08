@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:violet_expense_tracker/domain/models/account.dart';
 import 'package:violet_expense_tracker/domain/models/app_settings.dart';
@@ -10,14 +11,14 @@ final _date = DateTime(2026, 11, 28);
 
 Transaction _transaction({
   String id = 'transaction-1',
-  int amountCents = 1,
+  Decimal? amount,
   String accountId = 'cash',
   String categoryId = 'books',
   TransactionType type = TransactionType.expense,
   String? note,
 }) => Transaction(
   id: id,
-  amountCents: amountCents,
+  amount: amount ?? Decimal.parse('0.01'),
   type: type,
   accountId: accountId,
   categoryId: categoryId,
@@ -40,20 +41,21 @@ Category _category({
 );
 
 Account _cash(
-  int openingBalanceCents, {
+  Decimal openingBalance, {
   String id = 'cash',
   String name = 'Cash',
 }) => Account(
   id: id,
   name: name,
   type: AccountType.cash,
-  openingBalanceCents: openingBalanceCents,
+  openingBalance: openingBalance,
 );
 
 void main() {
   group('Transaction', () {
     test('preserves its links, date and optional note', () {
       final transaction = _transaction(note: 'Lunch');
+
       expect(transaction.id, 'transaction-1');
       expect(transaction.accountId, 'cash');
       expect(transaction.categoryId, 'books');
@@ -69,31 +71,46 @@ void main() {
     });
 
     test(
-      'requires positive cents within the individual limit for both types',
+      'requires positive amounts within the individual limit for both types',
       () {
+        final invalidAmounts = [
+          Decimal.parse('-0.01'),
+          Decimal.zero,
+          UsdAmount.maxAmount + Decimal.parse('0.01'),
+        ];
+
         for (final type in TransactionType.values) {
-          for (final cents in [-1, 0, UsdAmount.maxIndividualCents + 1]) {
+          for (final amount in invalidAmounts) {
             expect(
-              () => _transaction(amountCents: cents, type: type),
+              () => _transaction(amount: amount, type: type),
               throwsRangeError,
             );
           }
-          expect(_transaction(type: type).amountCents, 1);
+
+          expect(_transaction(type: type).amount, Decimal.parse('0.01'));
+
           expect(
-            _transaction(
-              amountCents: UsdAmount.maxIndividualCents,
-              type: type,
-            ).amountCents,
-            99999999999,
+            _transaction(amount: UsdAmount.maxAmount, type: type).amount,
+            Decimal.parse('999999999.99'),
           );
         }
       },
     );
+
+    test('rejects excessive monetary precision for both types', () {
+      for (final type in TransactionType.values) {
+        expect(
+          () => _transaction(amount: Decimal.parse('25.567'), type: type),
+          throwsRangeError,
+        );
+      }
+    });
   });
 
   group('Category', () {
     test('an inactive category still supplies its historical reference', () {
       final category = _category();
+
       final transaction = _transaction(
         categoryId: category.id,
         type: category.type,
@@ -110,7 +127,9 @@ void main() {
       'category labels can be represented under the same stable identity',
       () {
         final original = _category(isActive: true);
+
         final updated = _category(name: 'Reading', isActive: true);
+
         final transaction = _transaction(categoryId: original.id);
 
         expect(original.name, 'Books');
@@ -132,28 +151,41 @@ void main() {
 
   group('Account', () {
     test('Cash accepts zero and the maximum opening balance', () {
-      expect(_cash(0).type, AccountType.cash);
-      expect(_cash(0).openingBalanceCents, 0);
+      expect(_cash(Decimal.zero).type, AccountType.cash);
+
+      expect(_cash(Decimal.zero).openingBalance, Decimal.zero);
+
       expect(
-        _cash(UsdAmount.maxIndividualCents).openingBalanceCents,
-        99999999999,
+        _cash(UsdAmount.maxAmount).openingBalance,
+        Decimal.parse('999999999.99'),
       );
     });
 
-    test('rejects blank identity fields and invalid opening cents', () {
-      expect(() => _cash(0, id: ' '), throwsArgumentError);
-      expect(() => _cash(0, name: ' '), throwsArgumentError);
-      expect(() => _cash(-1), throwsRangeError);
-      expect(() => _cash(UsdAmount.maxIndividualCents + 1), throwsRangeError);
+    test('rejects blank identity fields and invalid opening amounts', () {
+      expect(() => _cash(Decimal.zero, id: ' '), throwsArgumentError);
+
+      expect(() => _cash(Decimal.zero, name: ' '), throwsArgumentError);
+
+      expect(() => _cash(Decimal.parse('-0.01')), throwsRangeError);
+
+      expect(
+        () => _cash(UsdAmount.maxAmount + Decimal.parse('0.01')),
+        throwsRangeError,
+      );
+    });
+
+    test('rejects excessive opening balance precision', () {
+      expect(() => _cash(Decimal.parse('100.567')), throwsRangeError);
     });
   });
 
   group('AppSettings', () {
     test('starts in light mode with USD and no configured rate', () {
       final settings = AppSettings();
+
       expect(settings.theme, ThemePreference.light);
       expect(settings.reportingCurrency, ReportingCurrency.usd);
-      expect(settings.lbpPerUsdHundredths, isNull);
+      expect(settings.lbpPerUsd, isNull);
       expect(settings.onboardingCompleted, isFalse);
     });
 
@@ -162,19 +194,25 @@ void main() {
         final settings = AppSettings(
           theme: ThemePreference.dark,
           reportingCurrency: currency,
-          lbpPerUsdHundredths: 8950050,
+          lbpPerUsd: Decimal.parse('89500.50'),
           onboardingCompleted: true,
         );
+
         expect(settings.theme, ThemePreference.dark);
         expect(settings.reportingCurrency, currency);
-        expect(settings.lbpPerUsdHundredths, 8950050);
+        expect(settings.lbpPerUsd, Decimal.parse('89500.50'));
         expect(settings.onboardingCompleted, isTrue);
       }
     });
 
     test('rejects invalid rates and requires a configured rate for LBP', () {
-      expect(() => AppSettings(lbpPerUsdHundredths: 0), throwsRangeError);
-      expect(() => AppSettings(lbpPerUsdHundredths: -1), throwsRangeError);
+      expect(() => AppSettings(lbpPerUsd: Decimal.zero), throwsRangeError);
+
+      expect(
+        () => AppSettings(lbpPerUsd: Decimal.parse('-0.01')),
+        throwsRangeError,
+      );
+
       expect(
         () => AppSettings(reportingCurrency: ReportingCurrency.lbp),
         throwsArgumentError,

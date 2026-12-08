@@ -1,5 +1,5 @@
-import '../domain/models/category.dart';
-import '../domain/models/transaction_type.dart';
+import '../../domain/models/category.dart';
+import '../../domain/models/transaction_type.dart';
 
 abstract interface class CategoryRepository {
   Future<Category?> findById(String id);

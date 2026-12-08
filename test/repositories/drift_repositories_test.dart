@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:violet_expense_tracker/database/app_database.dart';
@@ -9,7 +10,7 @@ import 'package:violet_expense_tracker/repositories/drift/drift_category_reposit
 import 'package:violet_expense_tracker/repositories/drift/drift_settings_repository.dart';
 import 'package:violet_expense_tracker/repositories/drift/drift_transaction_repository.dart';
 import 'package:violet_expense_tracker/repositories/drift/row_mappers.dart';
-import 'package:violet_expense_tracker/repositories/repository_exception.dart';
+import 'package:violet_expense_tracker/repositories/errors/repository_exception.dart';
 
 import '../database/database_fixtures.dart';
 
@@ -33,20 +34,20 @@ void main() {
   test(
     'maps Account and Transaction rows to the approved domain types',
     () async {
-      await insertCash(db, openingBalanceCents: 250);
+      await insertCash(db, openingBalance: Decimal.parse('2.50'));
       await insertMovement(db, note: 'Lunch');
       final cash = (await accounts.findCash())!;
       expect(cash.id, 'cash');
       expect(cash.name, 'Cash');
       expect(cash.type, AccountType.cash);
-      expect(cash.openingBalanceCents, 250);
+      expect(cash.openingBalance, Decimal.parse('2.50'));
 
       final movement = (await transactions.findById('movement'))!;
       expect(movement.id, 'movement');
       expect(movement.accountId, cash.id);
       expect(movement.categoryId, 'food');
       expect(movement.type, TransactionType.expense);
-      expect(movement.amountCents, 125);
+      expect(movement.amount, Decimal.parse('1.25'));
       expect(movement.date, DateTime(2024, 2, 29));
       expect(movement.date.isUtc, isFalse);
       expect(movement.note, 'Lunch');
@@ -85,17 +86,17 @@ void main() {
     final defaults = await settings.getSettings();
     expect(defaults.theme, ThemePreference.light);
     expect(defaults.reportingCurrency, ReportingCurrency.usd);
-    expect(defaults.lbpPerUsdHundredths, isNull);
+    expect(defaults.lbpPerUsd, isNull);
     expect(defaults.onboardingCompleted, isFalse);
 
     await db.customStatement(
       "UPDATE settings SET theme = 'dark', reporting_currency = 'lbp', "
-      'lbp_per_usd_hundredths = 8950050, onboarding_completed = 1',
+      "lbp_per_usd = '89500.50', onboarding_completed = 1",
     );
     final saved = await settings.getSettings();
     expect(saved.theme, ThemePreference.dark);
     expect(saved.reportingCurrency, ReportingCurrency.lbp);
-    expect(saved.lbpPerUsdHundredths, 8950050);
+    expect(saved.lbpPerUsd, Decimal.parse('89500.50'));
     expect(saved.onboardingCompleted, isTrue);
   });
 
@@ -127,7 +128,7 @@ void main() {
       // Simulate damaged data on this isolated test connection only.
       await db.customStatement('PRAGMA ignore_check_constraints = ON');
       try {
-        await db.customStatement('UPDATE transactions SET amount_cents = 0');
+        await db.customStatement("UPDATE transactions SET amount = '0.00'");
         await db.customStatement("UPDATE settings SET theme = 'unknown'");
       } finally {
         await db.customStatement('PRAGMA ignore_check_constraints = OFF');

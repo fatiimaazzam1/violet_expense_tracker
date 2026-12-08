@@ -1,15 +1,11 @@
-import 'package:drift/drift.dart';
-
-import 'accounts.dart';
-
-part 'transactions.dart';
+part of 'transactions.dart';
 
 @DataClassName('CategoryRow')
 class Categories extends Table {
-  TextColumn get id => text()();
-  TextColumn get name => text()();
-  // SQLite's default BINARY collation compares the already normalized key.
-  TextColumn get nameKey => text()();
+  TextColumn get id => text()(); //cat-123
+  TextColumn get name => text()(); //Food
+  TextColumn get nameKey =>
+      text()(); //food (used to detects duplicates custom category names)
   TextColumn get type => text()();
   TextColumn get iconKey => text()();
   BoolColumn get isDefault => boolean()();
@@ -20,18 +16,24 @@ class Categories extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-    {type, nameKey},
-    {id, type},
+    {
+      type,
+      nameKey,
+    }, //prevents duplicate custom category names for the same type (income or expense)
+    {
+      id,
+      type,
+    }, //allows the Transactions table to reference the categoryID and type together using a composite foreign key
   ];
 
   @override
   List<String> get customConstraints => [
-    'CHECK (length(trim(id)) > 0)',
-    'CHECK (name = trim(name) AND instr(name, char(0)) = 0 '
-        'AND length(name) BETWEEN 1 AND 30)',
-    'CHECK (length(trim(name_key)) > 0 AND instr(name_key, char(0)) = 0)',
-    "CHECK (type IN ('income', 'expense'))",
-    'CHECK (length(trim(icon_key)) > 0)',
+    'CHECK (length(trim(id)) > 0)', //id cannot be empty
+    'CHECK (name = trim(name) AND instr(name, char(0)) = 0 ' //no surounding spaces and null characters
+        'AND length(name) BETWEEN 1 AND 30)', //name betwen 1-30 characters
+    'CHECK (length(trim(name_key)) > 0 AND instr(name_key, char(0)) = 0)', //name_key cannot be empty and cannot contain null characters
+    "CHECK (type IN ('income', 'expense'))", //only these two types
+    'CHECK (length(trim(icon_key)) > 0)', //icon_key cannot be empty
     'CHECK (is_default = 0 OR is_active = 1)',
   ];
 }

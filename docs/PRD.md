@@ -5,7 +5,7 @@
 
 ## Baseline and authority
 
-This document defines the **target Task 2 product contract**, not the current implementation. The app runtime still uses the existing Flutter/GetX/Hive implementation. Phase 1 is verified locally and in GitHub Actions. Phase 2's standalone Drift foundation passed local checks and its CI is pending. See `MVP.md` and `QA.md` for Task 2 status and verification evidence. Task 1 verification remains historical. Preserve the Task 1 PRD v1.1.0 and its history in Git.
+This document defines the **target Task 2 product contract**. Phases 1 and 2 are verified locally and in GitHub Actions. See `MVP.md` and `QA.md` for the current runtime and verification evidence. Task 1 verification remains historical. Preserve the Task 1 PRD v1.1.0 and its history in Git.
 
 Sources: original Task 1 PRD v1.1.0; VioletPro *Flutter Income & Cash Tracker — Intern Task 2* (`IncomesRequirements.pdf`, pp. 2–3); *Task 2 engineering workflow* (earlier design proposal); subsequent owner-reported mentor clarifications; owner-approved business and architectural decisions (BD-01–BD-09, AD-01–AD-07) and final clarifications C-01–C-08. Latest explicitly approved decisions override conflicting earlier proposals. A mentor clarification reported by the owner is not proof of formal mentor approval of this entire document. See [DECISIONS.md](DECISIONS.md) for active Task 2 decision reasoning, including applicable inherited rules, and `ARCHITECTURE.md` for technical implementation. Prior revisions are historical references in Git, not active instructions. Those documents must be aligned with this revision before implementation begins.
 

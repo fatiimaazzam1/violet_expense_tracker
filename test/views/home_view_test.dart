@@ -1,10 +1,16 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:violet_expense_tracker/controllers/expense_controller.dart';
 import 'package:violet_expense_tracker/controllers/settings_controller.dart';
+import 'package:violet_expense_tracker/domain/models/account.dart';
+import 'package:violet_expense_tracker/domain/models/transaction.dart';
 import 'package:violet_expense_tracker/models/category.dart';
 import 'package:violet_expense_tracker/models/expense.dart';
+import 'package:violet_expense_tracker/repositories/contracts/account_repository.dart';
+import 'package:violet_expense_tracker/repositories/contracts/transaction_repository.dart';
+import 'package:violet_expense_tracker/repositories/errors/repository_exception.dart';
 import 'package:violet_expense_tracker/routes/app_pages.dart';
 import 'package:violet_expense_tracker/routes/app_routes.dart';
 import 'package:violet_expense_tracker/services/hive_service.dart';
@@ -12,6 +18,36 @@ import 'package:violet_expense_tracker/services/hive_service.dart';
 void main() {
   setUp(Get.reset);
   tearDown(Get.reset);
+
+  testWidgets('shows the lifetime Cash balance summary at the top of Home', (
+    tester,
+  ) async {
+    await _pumpHome(tester);
+
+    expect(find.byKey(const Key('home.cashBalanceCard')), findsOneWidget);
+    expect(find.byKey(const Key('home.cashBalance')), findsOneWidget);
+    expect(find.text(r'$13.75'), findsOneWidget);
+    expect(find.text(r'$10.25'), findsOneWidget);
+    expect(find.text(r'$2.50'), findsOneWidget);
+  });
+
+  testWidgets('shows a retry after repository failure', (tester) async {
+    await _pumpHome(tester, failFirstTotalsRead: true);
+
+    expect(find.byKey(const Key('home.cashBalanceError')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home.cashBalanceRetry')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home.cashBalanceError')), findsNothing);
+    expect(find.text(r'$13.75'), findsOneWidget);
+  });
+
+  testWidgets('shows a distinct state when Cash is missing', (tester) async {
+    await _pumpHome(tester, hasCash: false);
+
+    expect(find.byKey(const Key('home.cashBalanceMissing')), findsOneWidget);
+    expect(find.text('Cash account is unavailable.'), findsOneWidget);
+  });
 
   testWidgets('shows an explicit empty state and keeps Add expense available', (
     tester,
@@ -187,12 +223,18 @@ void main() {
 Future<void> _pumpHome(
   WidgetTester tester, {
   List<Expense> expenses = const <Expense>[],
+  bool hasCash = true,
+  bool failFirstTotalsRead = false,
 }) async {
   final service = _FakeHiveService(expenses);
 
   await tester.pumpWidget(
     GetMaterialApp(
-      initialBinding: _HomeBinding(service),
+      initialBinding: _HomeBinding(
+        service,
+        hasCash: hasCash,
+        failFirstTotalsRead: failFirstTotalsRead,
+      ),
       initialRoute: AppRoutes.home,
       getPages: AppPages.routes,
     ),
@@ -217,14 +259,74 @@ Expense _expense({
 }
 
 class _HomeBinding extends Bindings {
-  _HomeBinding(this._hiveService);
+  _HomeBinding(
+    this._hiveService, {
+    required this.hasCash,
+    required this.failFirstTotalsRead,
+  });
 
   final _FakeHiveService _hiveService;
+  final bool hasCash;
+  final bool failFirstTotalsRead;
 
   @override
   void dependencies() {
     Get.put<HiveService>(_hiveService);
     Get.put<SettingsController>(SettingsController(_hiveService));
+    Get.put<AccountRepository>(_FakeAccountRepository(hasCash: hasCash));
+    Get.put<TransactionRepository>(
+      _FakeTransactionRepository(failFirstRead: failFirstTotalsRead),
+    );
+  }
+}
+
+class _FakeAccountRepository implements AccountRepository {
+  _FakeAccountRepository({required this.hasCash});
+
+  final bool hasCash;
+
+  @override
+  Future<Account?> findCash() async => hasCash
+      ? Account(
+          id: 'cash',
+          name: 'Cash',
+          type: AccountType.cash,
+          openingBalance: Decimal.parse('6.00'),
+        )
+      : null;
+
+  @override
+  Future<Account?> readInitializedCash() => findCash();
+
+  @override
+  Future<Account> initializeCash(Decimal openingBalance) async => Account(
+    id: 'cash',
+    name: 'Cash',
+    type: AccountType.cash,
+    openingBalance: openingBalance,
+  );
+}
+
+class _FakeTransactionRepository implements TransactionRepository {
+  _FakeTransactionRepository({required this.failFirstRead});
+
+  final bool failFirstRead;
+  int _readCount = 0;
+
+  @override
+  Future<Transaction?> findById(String id) async => null;
+
+  @override
+  Future<CashLifetimeTotals?> getCashLifetimeTotals() async {
+    _readCount++;
+    if (failFirstRead && _readCount == 1) {
+      throw const RepositoryException(
+        operation: 'getCashLifetimeTotals',
+        kind: RepositoryFailureKind.storage,
+        cause: 'Simulated database failure',
+      );
+    }
+    return (income: Decimal.parse('10.25'), expense: Decimal.parse('2.50'));
   }
 }
 

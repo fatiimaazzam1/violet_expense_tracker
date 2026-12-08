@@ -4,7 +4,7 @@
 
 The active contract is Task 2. Read `docs/PRD.md` v2.0.0 and `docs/DECISIONS.md` (BD-01–09, AD-01–07, C-01–08; ADR-017–032) first. `docs/ARCHITECTURE.md` and `docs/DESIGN.md` describe the target; `docs/MVP.md` defines milestone scope and progress; `docs/QA.md` defines verification; `docs/REVIEW.md` records readiness. Git history and optional `docs/POC.md` are evidence, not active requirements. Figma/MCP is not required for current implementation; a redesign is outside the approved scope. Do not treat previous Task 1 decisions or current legacy source as authority over the active contract.
 
-The app currently runs through Flutter/GetX/Hive. Phase 1 is verified locally and in GitHub Actions. Phase 2's standalone Drift foundation passed local checks and its CI is pending. Consult MVP.md and QA.md for current evidence. Inspect `git status --short --branch`, relevant code, tests, dependencies and CI before work. If active documents conflict, report the exact conflict and affected references; do not independently change behavior. The owner approves engineering decisions and feature scope.
+Phases 1 and 2 are verified locally and in GitHub Actions. Consult MVP.md and QA.md for the current runtime and verification evidence. Inspect `git status --short --branch`, relevant code, tests, dependencies and CI before work. If active documents conflict, report the exact conflict and affected references; do not independently change behavior. The owner approves engineering decisions and feature scope.
 
 ## 2. Engineering guardrails
 

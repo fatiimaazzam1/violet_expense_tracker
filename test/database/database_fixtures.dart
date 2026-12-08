@@ -1,9 +1,10 @@
+import 'package:decimal/decimal.dart';
 import 'package:violet_expense_tracker/database/app_database.dart';
-import 'package:violet_expense_tracker/database/category_name.dart';
-import 'package:violet_expense_tracker/database/storage_codes.dart';
+import 'package:violet_expense_tracker/database/utils/category_name.dart';
+import 'package:violet_expense_tracker/database/utils/storage_codes.dart';
 import 'package:violet_expense_tracker/domain/models/transaction_type.dart';
 
-Future<void> insertCash(AppDatabase db, {int openingBalanceCents = 0}) async {
+Future<void> insertCash(AppDatabase db, {Decimal? openingBalance}) async {
   await db
       .into(db.accounts)
       .insert(
@@ -11,7 +12,7 @@ Future<void> insertCash(AppDatabase db, {int openingBalanceCents = 0}) async {
           id: cashAccountId,
           name: 'Cash',
           type: 'cash',
-          openingBalanceCents: openingBalanceCents,
+          openingBalance: openingBalance ?? Decimal.zero,
         ),
       );
 }
@@ -45,12 +46,12 @@ Future<void> insertMovement(
   String accountId = cashAccountId,
   String categoryId = 'food',
   String type = 'expense',
-  Object amount = 125,
+  Object amount = '1.25',
   String date = '2024-02-29',
   String? note,
 }) => db.customStatement(
   'INSERT INTO transactions '
-  '(id, account_id, category_id, type, amount_cents, local_date, note) '
+  '(id, account_id, category_id, type, amount, local_date, note) '
   'VALUES (?, ?, ?, ?, ?, ?, ?)',
   [id, accountId, categoryId, type, amount, date, note],
 );

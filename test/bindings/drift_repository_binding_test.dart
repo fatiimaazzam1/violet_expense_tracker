@@ -1,15 +1,16 @@
 import 'dart:io';
 
+import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:violet_expense_tracker/bindings/drift_repository_binding.dart';
 import 'package:violet_expense_tracker/database/app_database.dart';
-import 'package:violet_expense_tracker/repositories/account_repository.dart';
-import 'package:violet_expense_tracker/repositories/category_repository.dart';
-import 'package:violet_expense_tracker/repositories/settings_repository.dart';
-import 'package:violet_expense_tracker/repositories/transaction_repository.dart';
+import 'package:violet_expense_tracker/repositories/contracts/account_repository.dart';
+import 'package:violet_expense_tracker/repositories/contracts/category_repository.dart';
+import 'package:violet_expense_tracker/repositories/contracts/settings_repository.dart';
+import 'package:violet_expense_tracker/repositories/contracts/transaction_repository.dart';
 
 import '../database/database_fixtures.dart';
 
@@ -28,6 +29,7 @@ void main() {
 
       final db = Get.find<AppDatabase>();
       expect(db, same(binding.database));
+      expect(Get.find<AccountRepository>(), same(binding.accountRepository));
       expect(
         (await Get.find<CategoryRepository>().findById('food'))?.name,
         'Food',
@@ -41,10 +43,8 @@ void main() {
       await insertMovement(db);
       expect((await Get.find<AccountRepository>().findCash())?.id, 'cash');
       expect(
-        (await Get.find<TransactionRepository>().findById(
-          'movement',
-        ))?.amountCents,
-        125,
+        (await Get.find<TransactionRepository>().findById('movement'))?.amount,
+        Decimal.parse('1.25'),
       );
       expect(() => binding.dependencies(), throwsStateError);
       expect(Get.find<AppDatabase>(), same(db));

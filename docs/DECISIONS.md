@@ -1,7 +1,7 @@
 # Engineering Decision Records — Violet Expense Tracker (Task 2)
 
 **Format:** Based on Michael Nygard's ADR standard; includes business decisions.\
-**Status:** Owner-approved Task 2 decisions BD-01–BD-09, AD-01–AD-07 and C-01–C-08. Phase 1 is verified locally and in GitHub Actions. Phase 2 passed local checks and its CI is pending. See QA.md for evidence and the register below for implementation status.\
+**Status:** Owner-approved Task 2 decisions BD-01–BD-09, AD-01–AD-07 and C-01–C-08. Phases 1 and 2 are verified locally and in GitHub Actions. See QA.md for evidence and the register below for implementation status.\
 **Companion contract:** [PRD.md](PRD.md), v2.0.0.\
 **Historical reference:** Task 1 ADR-001–ADR-016 in the committed Git history; not an implementation contract.
 
@@ -49,13 +49,13 @@ The following table specifies the **active Task 2 treatment** of every original 
 | ADR-023 | BD-07 | Persist one user-defined exchange rate | Accepted by owner | Phase 2 exact rate storage and reads passed local checks. Rate entry and updates planned. |
 | ADR-024 | BD-08 | Use USD accounting and USD/LBP reporting | Accepted by owner | Phase 1 USD money foundation verified. Phase 2 stores USD cents and typed preferences. LBP conversion and display planned. |
 | ADR-025 | BD-09 | Move financial dashboard to Home and schedule reports last | Accepted by owner | Planned. |
-| ADR-026 | AD-01 | Choose Drift as SQLite persistence library | Accepted by owner | Phase 2 Drift foundation passed local checks. Phase 2 CI and app cutover pending. |
-| ADR-027 | AD-02 | Use a relational schema with database integrity constraints | Accepted by owner | Phase 2 v1 constraints and seed initialization passed local checks. Cash onboarding planned. |
+| ADR-026 | AD-01 | Choose Drift as SQLite persistence library | Accepted by owner | Phase 2 Drift foundation verified. Phase 3 adopts SQLite for Cash setup. Full cutover is pending. |
+| ADR-027 | AD-02 | Use a relational schema with database integrity constraints | Accepted by owner | Phase 2 v1 constraints and seed initialization verified. Atomic Cash onboarding implemented in Phase 3. |
 | ADR-028 | AD-03 | Aggregate in SQLite and apply financial formulas in Dart | Accepted by owner | Phase 1 Dart formulas verified. Phase 2 lifetime SQL read passed local checks. Watched summaries and mutation checks planned. |
-| ADR-029 | AD-04 | Maintain lightweight repositories and GetX dependency injection | Accepted by owner | Phase 2 repository reads and GetX binding passed local checks. Controller wiring planned. |
+| ADR-029 | AD-04 | Maintain lightweight repositories and GetX dependency injection | Accepted by owner | Phase 2 repository foundation verified. Startup and Welcome use the account contract in Phase 3. |
 | ADR-030 | AD-05 | Use reactive queries selectively with GetX | Accepted by owner | Phase 2 one-time lifetime read implemented. Reactive subscriptions and UI wiring planned. |
 | ADR-031 | AD-06 | Use selective indexes and efficient data/UI access | Accepted by owner | Phase 2 query plans evaluated. Later query indexes and device performance measurements pending. |
-| ADR-032 | AD-07 | Verify features with layered tests, error handling and CI | Accepted by owner | Phase 1 local checks and CI passed. Phase 2 layered checks passed locally. Phase 2 CI and later integration and device checks pending. |
+| ADR-032 | AD-07 | Verify features with layered tests, error handling and CI | Accepted by owner | Phases 1 and 2 passed local checks and CI. Phase 3 CI and later integration and device checks are pending. |
 
 ---
 
@@ -246,7 +246,7 @@ The following table specifies the **active Task 2 treatment** of every original 
 ## ADR-026: Choose Drift as SQLite persistence library (AD-01)
 
 **Status:** Accepted by project owner.\
-**Implementation:** Phase 2 Drift foundation passed local checks. Phase 2 CI and app cutover pending.\
+**Implementation:** Phase 2 Drift foundation verified. Phase 3 adopts SQLite for Cash setup. Full cutover is pending.\
 **Product traceability:** PRD FR-28–FR-31.
 
 **Context:** Task 2 replaces Hive with SQLite and needs relational queries, reactive state and future schema evolution.
@@ -266,7 +266,7 @@ The following table specifies the **active Task 2 treatment** of every original 
 ## ADR-027: Use a relational schema with database integrity constraints (AD-02)
 
 **Status:** Accepted by project owner.\
-**Implementation:** Phase 2 v1 constraints and seed initialization passed local checks. Cash onboarding planned.\
+**Implementation:** Phase 2 v1 constraints and seed initialization verified. Atomic Cash onboarding implemented in Phase 3.\
 **Product traceability:** PRD FR-07, FR-18–FR-22, FR-28, FR-36, FR-42.
 
 **Context:** Unified transactions need stable account/category relationships and protection from invalid records.
@@ -306,7 +306,7 @@ The following table specifies the **active Task 2 treatment** of every original 
 ## ADR-029: Maintain lightweight repositories and GetX dependency injection (AD-04)
 
 **Status:** Accepted by project owner.\
-**Implementation:** Phase 2 repository reads and GetX binding passed local checks. Controller wiring planned.\
+**Implementation:** Phase 2 repository foundation verified. Startup and Welcome use the account contract in Phase 3.\
 **Product traceability:** PRD FR-35, NFR-06.
 
 **Context:** Task 1 controllers rely on HiveService. Task 2 needs persistence abstraction and testable application logic.
@@ -366,7 +366,7 @@ The following table specifies the **active Task 2 treatment** of every original 
 ## ADR-032: Verify features with layered tests, error handling and CI (AD-07)
 
 **Status:** Accepted by project owner.\
-**Implementation:** Phase 1 local checks and CI passed. Phase 2 layered checks passed locally. Phase 2 CI and later integration and device checks pending.\
+**Implementation:** Phases 1 and 2 passed local checks and CI. Phase 3 CI and later integration and device checks are pending.\
 **Product traceability:** PRD FR-35, NFR-07; PRD §8.
 
 **Context:** Task 1 has existing tests and green CI reported by owner. New financial rules and persistence need regression protection.

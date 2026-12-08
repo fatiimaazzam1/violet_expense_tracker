@@ -33,6 +33,7 @@ class HiveService {
   Box<dynamic>? _settingsBox;
   Future<void>? _initializing;
   bool _hiveInitialized = false;
+  bool _initializationComplete = false;
 
   Box<Expense> get expenseBox {
     final box = _expenseBox;
@@ -65,7 +66,8 @@ class HiveService {
   }
 
   Future<void> initialize({String? directoryPath}) async {
-    if ((_expenseBox?.isOpen ?? false) &&
+    if (_initializationComplete &&
+        (_expenseBox?.isOpen ?? false) &&
         (_categoryBox?.isOpen ?? false) &&
         (_settingsBox?.isOpen ?? false)) {
       return;
@@ -77,6 +79,7 @@ class HiveService {
       return;
     }
 
+    _initializationComplete = false;
     final initialization = _initialize(directoryPath);
     _initializing = initialization;
     try {
@@ -106,10 +109,20 @@ class HiveService {
       Hive.registerAdapter(categoryAdapter);
     }
 
-    _expenseBox = await Hive.openBox<Expense>(expenseBoxName);
-    _categoryBox = await Hive.openBox<Category>(categoryBoxName);
-    _settingsBox = await Hive.openBox<dynamic>(settingsBoxName);
+    _expenseBox = await Hive.openBox<Expense>(
+      expenseBoxName,
+      crashRecovery: false,
+    );
+    _categoryBox = await Hive.openBox<Category>(
+      categoryBoxName,
+      crashRecovery: false,
+    );
+    _settingsBox = await Hive.openBox<dynamic>(
+      settingsBoxName,
+      crashRecovery: false,
+    );
     await _seedDefaultCategories();
+    _initializationComplete = true;
   }
 
   Future<void> _seedDefaultCategories() async {

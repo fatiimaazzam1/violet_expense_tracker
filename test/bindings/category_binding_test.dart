@@ -1,6 +1,8 @@
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:violet_expense_tracker/bindings/app_binding.dart';
+import 'package:violet_expense_tracker/bindings/drift_repository_binding.dart';
 import 'package:violet_expense_tracker/bindings/main_binding.dart';
 import 'package:violet_expense_tracker/controllers/category_controller.dart';
 import 'package:violet_expense_tracker/controllers/expense_controller.dart';
@@ -26,7 +28,15 @@ void main() {
     'CategoryController reuses the app HiveService and ExpenseController',
     () async {
       final hiveService = _FakeHiveService();
-      AppBinding(hiveService, SettingsController(hiveService)).dependencies();
+      final drift = await DriftRepositoryBinding.initialize(
+        executor: NativeDatabase.memory(),
+      );
+      addTearDown(drift.database.close);
+      AppBinding(
+        hiveService,
+        SettingsController(hiveService),
+        drift,
+      ).dependencies();
       MainBinding().dependencies();
       Get.find<ExpenseController>();
 

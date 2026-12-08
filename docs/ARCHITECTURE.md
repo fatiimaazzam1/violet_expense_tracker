@@ -1,7 +1,7 @@
 # Violet Expense Tracker — Architecture and Implementation
 
 **Scope:** Task 2 — offline Income & Cash Tracker (Flutter/Dart, Android and iOS).\
-**Status:** Phase 1 domain and USD money foundation and Phase 2 Drift/repository foundation implemented. App startup still uses Hive. See QA.md for verification evidence.\
+**Status:** Phases 1 and 2 are verified. Phase 3 uses SQLite for Cash onboarding. Home now has a read-once Cash balance card backed by the repositories; its existing expense history and the separate Dashboard remain unchanged. Other shell features still use Hive. See QA.md for verification evidence.\
 **Authority:** [PRD.md](PRD.md) v2.0.0 and [DECISIONS.md](DECISIONS.md) (ADR-017–032, applicable inherited rules, C-01–C-08). [DESIGN.md](DESIGN.md) defines presentation; [QA.md](QA.md) records verification. Companion documents must be aligned before implementation.
 
 This document describes how the approved contract is to be realized. It does not introduce new product or architectural decisions. The current Task 1 implementation still uses Flutter, GetX and Hive; preserve its architecture record in Git history. Earlier committed revisions are historical only. When inspecting the repository, distinguish actual implementation from the target below. Report a conflict with the PRD or active decisions rather than silently changing them.
@@ -15,7 +15,7 @@ This document describes how the approved contract is to be realized. It does not
 - Apply reactive queries only where continuing updates are needed. Use GetX observables and targeted `Obx`; `GetBuilder` is not mandatory for Task 2.
 - Implement within the approved scope; Bank accounts, transfers, scheduled transactions, opening-balance correction and advanced reports remain deferred.
 
-The current runtime starts through Hive. Tests exercise Phase 1 domain and money code and Phase 2 SQLite and repository composition. Runtime adoption follows the staged cutover in MVP.md.
+Startup loads the legacy theme and preferences, then reads the SQLite Cash setup state to choose Welcome or Home. The rest of the runtime follows the staged cutover in MVP.md.
 
 ## 2. Layers, responsibilities and dependency direction
 
@@ -188,7 +188,7 @@ Phase 2 implements one-time reads through `findCash`, `findById` for categories 
 
 ### 5.2 DI lifecycle (retained GetX rules)
 
-Phase 2 supplies `DriftRepositoryBinding.initialize`, which awaits `AppDatabase.initialize` before returning a binding. Registration supplies the same database and all four repository interfaces to GetX. On initialization failure the binding closes the database and propagates the original error. The app-wide caller owns shutdown. The production connection factory uses `drift_flutter` to open `violet_expense_tracker.sqlite` on a background isolate. Tests inject an executor. The current `main.dart` and `AppBinding` still use Hive.
+`DriftRepositoryBinding.initialize` awaits `AppDatabase.initialize` before returning a binding. On initialization failure the binding closes the database and propagates the original error. The root app holds the initialized binding for read retries and owns database shutdown. Once a valid startup route is known, `AppBinding` registers the same database and all four repository interfaces with GetX alongside the existing Hive dependencies. Startup and `OnboardingBinding` use the same `AccountRepository` instance. The production connection factory uses `drift_flutter` to open `violet_expense_tracker.sqlite` on a background isolate. Tests inject an executor.
 
 ```mermaid
 sequenceDiagram
@@ -229,7 +229,7 @@ The target startup lifecycle will use these responsibilities:
 | Category controller | Active typed lists, filter availability, creation, reactivation, renaming, deactivation and validation. No bulk reassignment. |
 | Form controller / native form | Transient input, selected type/category/date, edit loading, validation and save outcomes. Changing type clears incompatible category. |
 | SettingsController | App-wide single owner of `Rx<ThemeMode>`, reporting currency and rate; persist before applying, retain previous preferences on failure. |
-| Onboarding controller | Confirm opening balance, coordinate atomic initialization and retry; navigate only on success. |
+| Onboarding controller | Validate confirmed USD input, call atomic initialization and expose saving and error state. Welcome keeps the draft and navigates after success. |
 | Main navigation | Selected tab, not financial persistence. |
 
 The table describes responsibilities, not a mandate for separate controllers per row. Keep existing conventions and avoid duplicate subscriptions or state owners. Flutter `Form`/validators handle local field feedback; transient UI drafts may use local widget state. GetX observables and targeted `Obx` handle reactive application state. `GetBuilder`/`update()` are not required; Drift does not replace GetX or native form validation.
@@ -238,12 +238,17 @@ The table describes responsibilities, not a mandate for separate controllers per
 
 ```mermaid
 flowchart TD
-    A[Launch / initialize Flutter] --> B[Open shared versioned SQLite database via Drift]
+    A[Launch / initialize Flutter] --> T[Load existing Hive shell preferences]
+    T --> B[Open shared versioned SQLite database via Drift]
     B --> C[Enable integrity constraints and ensure defaults idempotently]
-    C --> D[Read saved settings and SQLite initialization state]
+    C --> D[Read the SQLite completion flag and Cash in one transaction]
     D --> E{Cash initialized and onboarding complete?}
     E -->|Yes| H[Reuse saved account and open main shell]
     E -->|First use| F[Welcome: USD opening balance prefilled 0.00]
+    E -->|Missing or inconsistent setup data| K[Startup error with Retry]
+    T -->|Failure| K
+    B -->|Failure| K
+    D -->|Read failure| K
     F --> G[Validate and explicitly confirm]
     G --> I[Atomic Cash initialization and onboarding completion]
     I -->|Success| H
@@ -256,7 +261,9 @@ Database opening/read failure is an explicit recoverable error, not proof of a f
 - **No Hive-to-SQLite migration or import.** Existing Hive records are confirmed development test data (C-05). Start a fresh SQLite database. Do not use the legacy Hive completion flag to bypass SQLite Cash initialization. No automatic deletion of old Hive files is authorized or needed. Old Hive records/preferences are not imported.
 - Opening balance is prefilled `$0.00`; explicitly confirm zero or a valid non-negative USD amount. After initialization, it remains unchanged in Task 2. No correction/adjustment flow.
 - Seed categories idempotently. Initialize the Cash account and onboarding-completion setting as one atomic unit on confirmation. Failure must not leave partial completion or a duplicate account on retry.
-- In Phase 2, `AppDatabase` creates v1 and checks that foreign keys are enabled on every open. Its explicit initialization transaction inserts the nine defaults and the Settings singleton with conflict handling targeted at their primary keys. It preserves saved rows on retry and rolls back the whole seed batch on another constraint failure. Fresh Phase 2 databases contain no Cash account. A future migration must be explicit and tested against the exported schema.
+- `AppDatabase` creates v1 and its initial Settings row in the same creation transaction. It checks foreign keys on each open and seeds the nine default categories idempotently in a separate transaction. A missing Settings row in an existing database remains missing and reaches the startup error path. The v1 schema is unchanged.
+- `readInitializedCash()` uses a single SQLite transaction for both reads. It returns first use only when Settings exists and records incomplete onboarding, with Cash absent. `initializeCash()` rechecks that state in its write transaction. It returns the existing account when setup is complete, or inserts Cash and updates only the completion flag. A failed or ignored update rolls back the insert. Expected storage failures use the existing repository translation, and domain row mapping remains a separate error boundary.
+- Startup shows a retryable error for legacy Hive open or preference failures, SQLite open/read failures, and inconsistent setup. After a SQLite read failure it reuses the initialized connection. Legacy Hive crash recovery that could truncate damaged data is disabled during open, and retry can finish incomplete default-category seeding.
 - Retain the saved theme and valid reporting preferences across subsequent SQLite launches. Initial defaults are Light and USD. Apply saved theme before the first screen using `GetMaterialApp`; on successful changes use `Get.changeThemeMode`.
 - Use versioned SQLite schema support. Future SQLite schema changes affecting real data require an explicit safe upgrade and migration tests. This is distinct from the rejected Hive import for Task 2.
 - No destructive fallback, automatic database reset or fabricated migration evidence.
@@ -291,6 +298,8 @@ For add, old effect = 0. For delete, new effect = 0. For edit, reverse the old p
 `lib/domain/money/financial_effects.dart` implements the signed effect, balance, net, projection, and warning predicate as pure Dart functions. Formula operands are widened to `BigInt` before arithmetic. The exact final result is checked against the signed 64-bit range before conversion to `int`. An out-of-range result raises `RangeError`. Exact wider intermediates allow a representable final result.
 
 `TransactionDao.lifetimeTotals` selects the Cash account by ID and left joins its transactions. Two conditional integer `SUM` expressions return income and expense cents. `COALESCE` returns zeros for an existing Cash account without movements. A missing account returns no row. An integer SUM overflow raises an explicit repository failure. Phase 5 must check prospective income and expense totals independently, then check projected balance and revalidate before the confirmed write. Phase 6 can watch the same selectable, which declares both account and transaction table dependencies.
+
+The current Home Cash card uses a one-time read: `CashBalanceController`, registered by `MainBinding`, retrieves the account through `AccountRepository.findCash()` and lifetime amounts through `TransactionRepository.getCashLifetimeTotals()`. It passes the exact `Decimal` values to `currentBalance()` and exposes loading, missing-account, balance and repository-failure state through GetX observables for a targeted `Obx`. The card formats USD with `UsdAmount.format()`. It reloads on Home controller initialization or explicit retry; the repository contract does not provide a watched query, so this is not continuously synchronized. The existing Home expense history still uses Hive and is not used to calculate the Cash figures.
 
 Use consistent local calendar day/month boundaries for grouping, inclusive date-range filters and current-month queries; the effective stored transaction date determines membership, not creation time or edit time. Refresh/rebind month-dependent queries when the month changes, including returning to the app after a month boundary. Exact date encoding and refresh mechanics are implementation details; test boundaries.
 

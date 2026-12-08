@@ -1,7 +1,7 @@
 # Violet Expense Tracker — Task 2 Quality Assurance
 
 **Scope:** PRD v2.0.0, ADR-017–ADR-032, C-01–C-08.
-**Status:** Phase 1 local and CI verification and Phase 2 local verification are recorded. Phase 2 CI and Task 2 delivery verification are pending.
+**Status:** Phases 1 and 2 are verified locally and in GitHub Actions. Phase 3 local evidence is recorded below. The FR-38 Cash Balance Card has focused local verification. Phase 3 CI, owner review and Task 2 delivery verification are pending.
 
 ## 1. Authority and evidence
 
@@ -56,6 +56,7 @@ The table defines acceptance scenarios and their primary test layers. Section 5 
 | QA-28 Performance | Measure startup under 3s and save + UI under 500ms on a documented mid-range Android device; record environment, timing boundary and observations. No claim from library choice or widget tests. Preserve PRD's 10-second expense-entry target as a target, not a result. | NFR-01–NFR-02, PRD §3 | Manual/performance |
 | QA-29 Delivery | Full applicable checks; green CI on delivery commit on develop; Android execution; at least three genuine screenshots and requested artifacts verified; record gaps and actual device/platform results. | NFR-07, PRD §8 | CI, integration, manual |
 | QA-30 Active custom category rename | Rename an active custom category and verify persistence across restart. Reject default/inactive targets, empty or over-length trimmed names, and case-insensitive duplicates belonging to another active or inactive category of the same type. Allow the same name in a different type. Preserve the category ID, type, icon and active status, linked transaction records and references, amounts, financial classifications and balances. Verify updated labels in history, Details, category filters and reports as those views become available. Failed rename retains the previous valid category state and the entered name for retry. | FR-22, FR-35, FR-44 | Unit, DB, widget |
+| QA-31 Home Cash balance card | Load Cash and lifetime totals through repositories; derive balance with the shared formula and exact Decimal values; show loading, missing-account and retryable repository-failure states. The one-time read does not imply continuous synchronization. | FR-38, ADR-028–ADR-030 | Unit, widget |
 
 ## 4. Execution and evidence collection
 
@@ -80,7 +81,7 @@ For each feature, record actual date/commit when available, environment, command
 | Focused and regression tests | Passed locally for Phases 1 and 2 | 24 focused Phase 1 tests, 24 focused Phase 2 tests, and 138 full-suite tests after the final audit corrections |
 | Drift/SQLite tests | Passed locally for Phase 2 | 24 focused schema, initialization, repository and binding tests after the final audit corrections |
 | Static analysis / formatting | Passed locally for Phases 1 and 2 | Phase 2 reported no analyzer issues and checked 95 files with zero changes. |
-| CI | Phase 1 passed. Phase 2 pending. | [Run 46222405312](https://github.com/fatiimaazzam1/violet_expense_tracker/actions/runs/46222405312) |
+| CI | Phases 1 and 2 passed. Phase 3 pending. | [Phase 1 run 46222405312](https://github.com/fatiimaazzam1/violet_expense_tracker/actions/runs/46222405312), [Phase 2 run 46303180819](https://github.com/fatiimaazzam1/violet_expense_tracker/actions/runs/46303180819) |
 | Android integration / manual checks | Not run | None recorded |
 | Performance | Not measured | None recorded |
 | Release artifact / screenshots | Not verified | None recorded |
@@ -144,7 +145,7 @@ Windows x64 with Flutter 3.41.5 and Dart 3.11.3. The lockfile resolved Drift and
 
 Initial code generation removed the legacy adapters when the combining builder still included Hive paths. The two files were restored from the baseline and both builders were scoped to `lib/database/`. The first focused run found a collation builder method unavailable in the pinned Drift release. The category key now uses SQLite's default BINARY collation. The next run exposed Drift's background-isolate exception wrapper. The repository now inspects its typed SQLite cause and distinguishes aggregate overflow from unrelated failures. The first full analysis flagged an experimental import and constructor forwarding. The implementation now imports the exception through Drift's isolate API and uses a super parameter for executor injection.
 
-The GitHub Actions workflow is unchanged. Phase 2 still needs run evidence on its Ubuntu/stable job. Android runtime checks, app cutover, confirmed Cash initialization, transaction mutation checks, and reporting verification remain in their scheduled phases.
+The GitHub Actions workflow was unchanged. See the final audit and CI result below. Android runtime checks, complete app cutover, transaction mutation checks and reporting verification remain in their scheduled phases.
 
 ### Phase 2 final audit verification
 
@@ -158,4 +159,37 @@ Four repository regressions exercise persisted format, argument and range failur
 | `flutter test --coverage` | Passed, 138 tests, including the existing Hive startup and persistence regressions. Coverage written to `coverage/lcov.info`. |
 | `git diff --check` and LF/whitespace checks of changed and new files | Passed. |
 
-Phase 2 Ubuntu CI remains pending.
+The owner reviewed and verified Phase 2 at `65cc340f539ee863fe9e181cdde19d07e9e26603` on `develop`. The Ubuntu/stable Flutter job passed dependency resolution, formatting, analysis under the existing nonfatal info/warning policy, and `flutter test --coverage` with 138 tests passed. CI reported 24 informational `deprecated_member_use` diagnostics for `package:flutter/material.dart` imports. The local Phase 2 analyzer result above was from a different SDK environment. This work leaves the CI policy and Material imports in place. [Phase 2 CI run 46303180819](https://github.com/fatiimaazzam1/violet_expense_tracker/actions/runs/46303180819)
+
+### Phase 3 local evidence — 2026-11-30
+
+Local verification used Windows, Flutter 3.41.5 and Dart 3.11.3.
+
+| Command or check | Actual result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded test/app_startup_test.dart test/controllers/onboarding_controller_test.dart test/views/mvp_screens_test.dart test/database test/repositories test/bindings` | Passed, 51 tests. |
+| `flutter test --coverage --reporter expanded` | Passed, 154 tests, including Hive and Phase 1–2 regressions. Coverage written to `coverage/lcov.info`. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 98 files checked with zero changes. |
+| `flutter analyze --no-fatal-infos --no-fatal-warnings` | Passed with no issues after adding braces to a test fixture. The focused suite passed again after that test-only lint fix. |
+| `git diff --check` and LF check on changed and new files | Passed. |
+
+- `cash_onboarding_test.dart` covers exact cents and bounds, overlapping confirmations, file reopen, a missing Settings row on reopen, both Cash/flag mismatches, and a malformed flag. A SQLite trigger forces the flag update to fail after the Cash insert and proves full rollback. A separate trigger simulates a zero-row update. Tests verify retry, preservation of the original balance and preferences, and zero movements (QA-02, QA-03, QA-21, QA-22, QA-26).
+- Startup widget tests exercise first use at 320 px even with the Hive flag set, explicit zero confirmation, returning-user routing and the persisted Hive theme. Further cases prove that a failed save retains the exact amount, missing Settings gates both routes, and Hive and SQLite startup failures allow retry without duplicate registration or reopening an already initialized SQLite connection (QA-02, QA-03, QA-22, QA-27).
+- The onboarding controller tests exercise invalid input, pending-save protection and retry. The unchanged Phase 1 financial-effect tests still cover the first-expense projection from a zero opening balance. The actual SQLite expense confirmation workflow is scheduled for Phase 5.
+
+The first full run exposed two legacy binding fixtures using the old constructor. Both now provide an initialized in-memory Drift binding and retain their original Hive assertions. Earlier focused attempts also found a missing Drift test extension import and a transient Windows SQLite native-asset copy collision while test processes overlapped. The import was corrected and the checks reran sequentially.
+
+Phase 3 owner review and CI are pending. File-backed SQLite reopening was verified locally. Android process and device restart, visual checks and integrated SQLite transaction behavior remain scheduled checks.
+
+### FR-38 Cash Balance Card local evidence — 2026-12-08
+
+Local verification used Windows, Flutter 3.41.5 and Dart 3.11.3. This is a focused early increment; it does not verify the broader Home/reporting milestone.
+
+| Command or check | Actual result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded test/controllers/cash_balance_controller_test.dart test/views/home_view_test.dart test/bindings/category_binding_test.dart` | Passed, 15 tests. This covered exact lifetime balance calculation, repository failure and retry, missing Cash, Home card rendering and retry/missing states, and existing Home/binding regressions. |
+| `flutter analyze --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 103 files checked with zero changes. |
+| `git diff --check` and `git diff --cached --check` | Passed. |
+
+The first focused test attempt found a missing domain `Transaction` import in the new fake repository test; the import was added and the same focused command then passed. No database or opening-balance data was modified. Full-suite/CI, Android, and continuous-update behavior were not verified or claimed.

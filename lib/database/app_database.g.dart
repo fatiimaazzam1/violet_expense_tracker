@@ -36,18 +36,17 @@ class $AccountsTable extends Accounts
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _openingBalanceCentsMeta =
-      const VerificationMeta('openingBalanceCents');
   @override
-  late final GeneratedColumn<int> openingBalanceCents = GeneratedColumn<int>(
-    'opening_balance_cents',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
+  late final GeneratedColumnWithTypeConverter<Decimal, String> openingBalance =
+      GeneratedColumn<String>(
+        'opening_balance',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Decimal>($AccountsTable.$converteropeningBalance);
   @override
-  List<GeneratedColumn> get $columns => [id, name, type, openingBalanceCents];
+  List<GeneratedColumn> get $columns => [id, name, type, openingBalance];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -81,17 +80,6 @@ class $AccountsTable extends Accounts
     } else if (isInserting) {
       context.missing(_typeMeta);
     }
-    if (data.containsKey('opening_balance_cents')) {
-      context.handle(
-        _openingBalanceCentsMeta,
-        openingBalanceCents.isAcceptableOrUnknown(
-          data['opening_balance_cents']!,
-          _openingBalanceCentsMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_openingBalanceCentsMeta);
-    }
     return context;
   }
 
@@ -113,10 +101,12 @@ class $AccountsTable extends Accounts
         DriftSqlType.string,
         data['${effectivePrefix}type'],
       )!,
-      openingBalanceCents: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}opening_balance_cents'],
-      )!,
+      openingBalance: $AccountsTable.$converteropeningBalance.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}opening_balance'],
+        )!,
+      ),
     );
   }
 
@@ -124,18 +114,21 @@ class $AccountsTable extends Accounts
   $AccountsTable createAlias(String alias) {
     return $AccountsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<Decimal, String> $converteropeningBalance =
+      const DecimalConverter();
 }
 
 class AccountRow extends DataClass implements Insertable<AccountRow> {
   final String id;
   final String name;
   final String type;
-  final int openingBalanceCents;
+  final Decimal openingBalance;
   const AccountRow({
     required this.id,
     required this.name,
     required this.type,
-    required this.openingBalanceCents,
+    required this.openingBalance,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -143,7 +136,11 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
     map['type'] = Variable<String>(type);
-    map['opening_balance_cents'] = Variable<int>(openingBalanceCents);
+    {
+      map['opening_balance'] = Variable<String>(
+        $AccountsTable.$converteropeningBalance.toSql(openingBalance),
+      );
+    }
     return map;
   }
 
@@ -152,7 +149,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       id: Value(id),
       name: Value(name),
       type: Value(type),
-      openingBalanceCents: Value(openingBalanceCents),
+      openingBalance: Value(openingBalance),
     );
   }
 
@@ -165,9 +162,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       type: serializer.fromJson<String>(json['type']),
-      openingBalanceCents: serializer.fromJson<int>(
-        json['openingBalanceCents'],
-      ),
+      openingBalance: serializer.fromJson<Decimal>(json['openingBalance']),
     );
   }
   @override
@@ -177,7 +172,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
       'type': serializer.toJson<String>(type),
-      'openingBalanceCents': serializer.toJson<int>(openingBalanceCents),
+      'openingBalance': serializer.toJson<Decimal>(openingBalance),
     };
   }
 
@@ -185,21 +180,21 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     String? id,
     String? name,
     String? type,
-    int? openingBalanceCents,
+    Decimal? openingBalance,
   }) => AccountRow(
     id: id ?? this.id,
     name: name ?? this.name,
     type: type ?? this.type,
-    openingBalanceCents: openingBalanceCents ?? this.openingBalanceCents,
+    openingBalance: openingBalance ?? this.openingBalance,
   );
   AccountRow copyWithCompanion(AccountsCompanion data) {
     return AccountRow(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       type: data.type.present ? data.type.value : this.type,
-      openingBalanceCents: data.openingBalanceCents.present
-          ? data.openingBalanceCents.value
-          : this.openingBalanceCents,
+      openingBalance: data.openingBalance.present
+          ? data.openingBalance.value
+          : this.openingBalance,
     );
   }
 
@@ -209,13 +204,13 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('type: $type, ')
-          ..write('openingBalanceCents: $openingBalanceCents')
+          ..write('openingBalance: $openingBalance')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, type, openingBalanceCents);
+  int get hashCode => Object.hash(id, name, type, openingBalance);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -223,45 +218,44 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           other.id == this.id &&
           other.name == this.name &&
           other.type == this.type &&
-          other.openingBalanceCents == this.openingBalanceCents);
+          other.openingBalance == this.openingBalance);
 }
 
 class AccountsCompanion extends UpdateCompanion<AccountRow> {
   final Value<String> id;
   final Value<String> name;
   final Value<String> type;
-  final Value<int> openingBalanceCents;
+  final Value<Decimal> openingBalance;
   final Value<int> rowid;
   const AccountsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.type = const Value.absent(),
-    this.openingBalanceCents = const Value.absent(),
+    this.openingBalance = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AccountsCompanion.insert({
     required String id,
     required String name,
     required String type,
-    required int openingBalanceCents,
+    required Decimal openingBalance,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
        type = Value(type),
-       openingBalanceCents = Value(openingBalanceCents);
+       openingBalance = Value(openingBalance);
   static Insertable<AccountRow> custom({
     Expression<String>? id,
     Expression<String>? name,
     Expression<String>? type,
-    Expression<int>? openingBalanceCents,
+    Expression<String>? openingBalance,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (type != null) 'type': type,
-      if (openingBalanceCents != null)
-        'opening_balance_cents': openingBalanceCents,
+      if (openingBalance != null) 'opening_balance': openingBalance,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -270,14 +264,14 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     Value<String>? id,
     Value<String>? name,
     Value<String>? type,
-    Value<int>? openingBalanceCents,
+    Value<Decimal>? openingBalance,
     Value<int>? rowid,
   }) {
     return AccountsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       type: type ?? this.type,
-      openingBalanceCents: openingBalanceCents ?? this.openingBalanceCents,
+      openingBalance: openingBalance ?? this.openingBalance,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -294,8 +288,10 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     if (type.present) {
       map['type'] = Variable<String>(type.value);
     }
-    if (openingBalanceCents.present) {
-      map['opening_balance_cents'] = Variable<int>(openingBalanceCents.value);
+    if (openingBalance.present) {
+      map['opening_balance'] = Variable<String>(
+        $AccountsTable.$converteropeningBalance.toSql(openingBalance.value),
+      );
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -309,7 +305,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('type: $type, ')
-          ..write('openingBalanceCents: $openingBalanceCents, ')
+          ..write('openingBalance: $openingBalance, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -829,17 +825,15 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _amountCentsMeta = const VerificationMeta(
-    'amountCents',
-  );
   @override
-  late final GeneratedColumn<int> amountCents = GeneratedColumn<int>(
-    'amount_cents',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
+  late final GeneratedColumnWithTypeConverter<Decimal, String> amount =
+      GeneratedColumn<String>(
+        'amount',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Decimal>($TransactionsTable.$converteramount);
   static const VerificationMeta _localDateMeta = const VerificationMeta(
     'localDate',
   );
@@ -866,7 +860,7 @@ class $TransactionsTable extends Transactions
     accountId,
     categoryId,
     type,
-    amountCents,
+    amount,
     localDate,
     note,
   ];
@@ -911,17 +905,6 @@ class $TransactionsTable extends Transactions
     } else if (isInserting) {
       context.missing(_typeMeta);
     }
-    if (data.containsKey('amount_cents')) {
-      context.handle(
-        _amountCentsMeta,
-        amountCents.isAcceptableOrUnknown(
-          data['amount_cents']!,
-          _amountCentsMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_amountCentsMeta);
-    }
     if (data.containsKey('local_date')) {
       context.handle(
         _localDateMeta,
@@ -961,10 +944,12 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}type'],
       )!,
-      amountCents: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}amount_cents'],
-      )!,
+      amount: $TransactionsTable.$converteramount.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}amount'],
+        )!,
+      ),
       localDate: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}local_date'],
@@ -980,6 +965,9 @@ class $TransactionsTable extends Transactions
   $TransactionsTable createAlias(String alias) {
     return $TransactionsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<Decimal, String> $converteramount =
+      const DecimalConverter();
 }
 
 class TransactionRow extends DataClass implements Insertable<TransactionRow> {
@@ -987,7 +975,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   final String accountId;
   final String categoryId;
   final String type;
-  final int amountCents;
+  final Decimal amount;
   final String localDate;
   final String? note;
   const TransactionRow({
@@ -995,7 +983,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     required this.accountId,
     required this.categoryId,
     required this.type,
-    required this.amountCents,
+    required this.amount,
     required this.localDate,
     this.note,
   });
@@ -1006,7 +994,11 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     map['account_id'] = Variable<String>(accountId);
     map['category_id'] = Variable<String>(categoryId);
     map['type'] = Variable<String>(type);
-    map['amount_cents'] = Variable<int>(amountCents);
+    {
+      map['amount'] = Variable<String>(
+        $TransactionsTable.$converteramount.toSql(amount),
+      );
+    }
     map['local_date'] = Variable<String>(localDate);
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
@@ -1020,7 +1012,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       accountId: Value(accountId),
       categoryId: Value(categoryId),
       type: Value(type),
-      amountCents: Value(amountCents),
+      amount: Value(amount),
       localDate: Value(localDate),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
     );
@@ -1036,7 +1028,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       accountId: serializer.fromJson<String>(json['accountId']),
       categoryId: serializer.fromJson<String>(json['categoryId']),
       type: serializer.fromJson<String>(json['type']),
-      amountCents: serializer.fromJson<int>(json['amountCents']),
+      amount: serializer.fromJson<Decimal>(json['amount']),
       localDate: serializer.fromJson<String>(json['localDate']),
       note: serializer.fromJson<String?>(json['note']),
     );
@@ -1049,7 +1041,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       'accountId': serializer.toJson<String>(accountId),
       'categoryId': serializer.toJson<String>(categoryId),
       'type': serializer.toJson<String>(type),
-      'amountCents': serializer.toJson<int>(amountCents),
+      'amount': serializer.toJson<Decimal>(amount),
       'localDate': serializer.toJson<String>(localDate),
       'note': serializer.toJson<String?>(note),
     };
@@ -1060,7 +1052,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     String? accountId,
     String? categoryId,
     String? type,
-    int? amountCents,
+    Decimal? amount,
     String? localDate,
     Value<String?> note = const Value.absent(),
   }) => TransactionRow(
@@ -1068,7 +1060,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     accountId: accountId ?? this.accountId,
     categoryId: categoryId ?? this.categoryId,
     type: type ?? this.type,
-    amountCents: amountCents ?? this.amountCents,
+    amount: amount ?? this.amount,
     localDate: localDate ?? this.localDate,
     note: note.present ? note.value : this.note,
   );
@@ -1080,9 +1072,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           ? data.categoryId.value
           : this.categoryId,
       type: data.type.present ? data.type.value : this.type,
-      amountCents: data.amountCents.present
-          ? data.amountCents.value
-          : this.amountCents,
+      amount: data.amount.present ? data.amount.value : this.amount,
       localDate: data.localDate.present ? data.localDate.value : this.localDate,
       note: data.note.present ? data.note.value : this.note,
     );
@@ -1095,7 +1085,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           ..write('accountId: $accountId, ')
           ..write('categoryId: $categoryId, ')
           ..write('type: $type, ')
-          ..write('amountCents: $amountCents, ')
+          ..write('amount: $amount, ')
           ..write('localDate: $localDate, ')
           ..write('note: $note')
           ..write(')'))
@@ -1103,15 +1093,8 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
-    id,
-    accountId,
-    categoryId,
-    type,
-    amountCents,
-    localDate,
-    note,
-  );
+  int get hashCode =>
+      Object.hash(id, accountId, categoryId, type, amount, localDate, note);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1120,7 +1103,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           other.accountId == this.accountId &&
           other.categoryId == this.categoryId &&
           other.type == this.type &&
-          other.amountCents == this.amountCents &&
+          other.amount == this.amount &&
           other.localDate == this.localDate &&
           other.note == this.note);
 }
@@ -1130,7 +1113,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
   final Value<String> accountId;
   final Value<String> categoryId;
   final Value<String> type;
-  final Value<int> amountCents;
+  final Value<Decimal> amount;
   final Value<String> localDate;
   final Value<String?> note;
   final Value<int> rowid;
@@ -1139,7 +1122,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     this.accountId = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.type = const Value.absent(),
-    this.amountCents = const Value.absent(),
+    this.amount = const Value.absent(),
     this.localDate = const Value.absent(),
     this.note = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1149,7 +1132,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     required String accountId,
     required String categoryId,
     required String type,
-    required int amountCents,
+    required Decimal amount,
     required String localDate,
     this.note = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1157,14 +1140,14 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
        accountId = Value(accountId),
        categoryId = Value(categoryId),
        type = Value(type),
-       amountCents = Value(amountCents),
+       amount = Value(amount),
        localDate = Value(localDate);
   static Insertable<TransactionRow> custom({
     Expression<String>? id,
     Expression<String>? accountId,
     Expression<String>? categoryId,
     Expression<String>? type,
-    Expression<int>? amountCents,
+    Expression<String>? amount,
     Expression<String>? localDate,
     Expression<String>? note,
     Expression<int>? rowid,
@@ -1174,7 +1157,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
       if (accountId != null) 'account_id': accountId,
       if (categoryId != null) 'category_id': categoryId,
       if (type != null) 'type': type,
-      if (amountCents != null) 'amount_cents': amountCents,
+      if (amount != null) 'amount': amount,
       if (localDate != null) 'local_date': localDate,
       if (note != null) 'note': note,
       if (rowid != null) 'rowid': rowid,
@@ -1186,7 +1169,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Value<String>? accountId,
     Value<String>? categoryId,
     Value<String>? type,
-    Value<int>? amountCents,
+    Value<Decimal>? amount,
     Value<String>? localDate,
     Value<String?>? note,
     Value<int>? rowid,
@@ -1196,7 +1179,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
       accountId: accountId ?? this.accountId,
       categoryId: categoryId ?? this.categoryId,
       type: type ?? this.type,
-      amountCents: amountCents ?? this.amountCents,
+      amount: amount ?? this.amount,
       localDate: localDate ?? this.localDate,
       note: note ?? this.note,
       rowid: rowid ?? this.rowid,
@@ -1218,8 +1201,10 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     if (type.present) {
       map['type'] = Variable<String>(type.value);
     }
-    if (amountCents.present) {
-      map['amount_cents'] = Variable<int>(amountCents.value);
+    if (amount.present) {
+      map['amount'] = Variable<String>(
+        $TransactionsTable.$converteramount.toSql(amount.value),
+      );
     }
     if (localDate.present) {
       map['local_date'] = Variable<String>(localDate.value);
@@ -1240,7 +1225,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
           ..write('accountId: $accountId, ')
           ..write('categoryId: $categoryId, ')
           ..write('type: $type, ')
-          ..write('amountCents: $amountCents, ')
+          ..write('amount: $amount, ')
           ..write('localDate: $localDate, ')
           ..write('note: $note, ')
           ..write('rowid: $rowid')
@@ -1287,16 +1272,15 @@ class $SettingsTable extends Settings
         requiredDuringInsert: false,
         defaultValue: const Constant('usd'),
       );
-  static const VerificationMeta _lbpPerUsdHundredthsMeta =
-      const VerificationMeta('lbpPerUsdHundredths');
   @override
-  late final GeneratedColumn<int> lbpPerUsdHundredths = GeneratedColumn<int>(
-    'lbp_per_usd_hundredths',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
+  late final GeneratedColumnWithTypeConverter<Decimal?, String> lbpPerUsd =
+      GeneratedColumn<String>(
+        'lbp_per_usd',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Decimal?>($SettingsTable.$converterlbpPerUsdn);
   static const VerificationMeta _onboardingCompletedMeta =
       const VerificationMeta('onboardingCompleted');
   @override
@@ -1316,7 +1300,7 @@ class $SettingsTable extends Settings
     id,
     theme,
     reportingCurrency,
-    lbpPerUsdHundredths,
+    lbpPerUsd,
     onboardingCompleted,
   ];
   @override
@@ -1346,15 +1330,6 @@ class $SettingsTable extends Settings
         reportingCurrency.isAcceptableOrUnknown(
           data['reporting_currency']!,
           _reportingCurrencyMeta,
-        ),
-      );
-    }
-    if (data.containsKey('lbp_per_usd_hundredths')) {
-      context.handle(
-        _lbpPerUsdHundredthsMeta,
-        lbpPerUsdHundredths.isAcceptableOrUnknown(
-          data['lbp_per_usd_hundredths']!,
-          _lbpPerUsdHundredthsMeta,
         ),
       );
     }
@@ -1388,9 +1363,11 @@ class $SettingsTable extends Settings
         DriftSqlType.string,
         data['${effectivePrefix}reporting_currency'],
       )!,
-      lbpPerUsdHundredths: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}lbp_per_usd_hundredths'],
+      lbpPerUsd: $SettingsTable.$converterlbpPerUsdn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}lbp_per_usd'],
+        ),
       ),
       onboardingCompleted: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
@@ -1403,19 +1380,24 @@ class $SettingsTable extends Settings
   $SettingsTable createAlias(String alias) {
     return $SettingsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<Decimal, String> $converterlbpPerUsd =
+      const DecimalConverter();
+  static TypeConverter<Decimal?, String?> $converterlbpPerUsdn =
+      NullAwareTypeConverter.wrap($converterlbpPerUsd);
 }
 
 class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int id;
   final String theme;
   final String reportingCurrency;
-  final int? lbpPerUsdHundredths;
+  final Decimal? lbpPerUsd;
   final bool onboardingCompleted;
   const SettingsRow({
     required this.id,
     required this.theme,
     required this.reportingCurrency,
-    this.lbpPerUsdHundredths,
+    this.lbpPerUsd,
     required this.onboardingCompleted,
   });
   @override
@@ -1424,8 +1406,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     map['id'] = Variable<int>(id);
     map['theme'] = Variable<String>(theme);
     map['reporting_currency'] = Variable<String>(reportingCurrency);
-    if (!nullToAbsent || lbpPerUsdHundredths != null) {
-      map['lbp_per_usd_hundredths'] = Variable<int>(lbpPerUsdHundredths);
+    if (!nullToAbsent || lbpPerUsd != null) {
+      map['lbp_per_usd'] = Variable<String>(
+        $SettingsTable.$converterlbpPerUsdn.toSql(lbpPerUsd),
+      );
     }
     map['onboarding_completed'] = Variable<bool>(onboardingCompleted);
     return map;
@@ -1436,9 +1420,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       id: Value(id),
       theme: Value(theme),
       reportingCurrency: Value(reportingCurrency),
-      lbpPerUsdHundredths: lbpPerUsdHundredths == null && nullToAbsent
+      lbpPerUsd: lbpPerUsd == null && nullToAbsent
           ? const Value.absent()
-          : Value(lbpPerUsdHundredths),
+          : Value(lbpPerUsd),
       onboardingCompleted: Value(onboardingCompleted),
     );
   }
@@ -1452,9 +1436,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       id: serializer.fromJson<int>(json['id']),
       theme: serializer.fromJson<String>(json['theme']),
       reportingCurrency: serializer.fromJson<String>(json['reportingCurrency']),
-      lbpPerUsdHundredths: serializer.fromJson<int?>(
-        json['lbpPerUsdHundredths'],
-      ),
+      lbpPerUsd: serializer.fromJson<Decimal?>(json['lbpPerUsd']),
       onboardingCompleted: serializer.fromJson<bool>(
         json['onboardingCompleted'],
       ),
@@ -1467,7 +1449,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'id': serializer.toJson<int>(id),
       'theme': serializer.toJson<String>(theme),
       'reportingCurrency': serializer.toJson<String>(reportingCurrency),
-      'lbpPerUsdHundredths': serializer.toJson<int?>(lbpPerUsdHundredths),
+      'lbpPerUsd': serializer.toJson<Decimal?>(lbpPerUsd),
       'onboardingCompleted': serializer.toJson<bool>(onboardingCompleted),
     };
   }
@@ -1476,15 +1458,13 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     int? id,
     String? theme,
     String? reportingCurrency,
-    Value<int?> lbpPerUsdHundredths = const Value.absent(),
+    Value<Decimal?> lbpPerUsd = const Value.absent(),
     bool? onboardingCompleted,
   }) => SettingsRow(
     id: id ?? this.id,
     theme: theme ?? this.theme,
     reportingCurrency: reportingCurrency ?? this.reportingCurrency,
-    lbpPerUsdHundredths: lbpPerUsdHundredths.present
-        ? lbpPerUsdHundredths.value
-        : this.lbpPerUsdHundredths,
+    lbpPerUsd: lbpPerUsd.present ? lbpPerUsd.value : this.lbpPerUsd,
     onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
@@ -1494,9 +1474,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       reportingCurrency: data.reportingCurrency.present
           ? data.reportingCurrency.value
           : this.reportingCurrency,
-      lbpPerUsdHundredths: data.lbpPerUsdHundredths.present
-          ? data.lbpPerUsdHundredths.value
-          : this.lbpPerUsdHundredths,
+      lbpPerUsd: data.lbpPerUsd.present ? data.lbpPerUsd.value : this.lbpPerUsd,
       onboardingCompleted: data.onboardingCompleted.present
           ? data.onboardingCompleted.value
           : this.onboardingCompleted,
@@ -1509,20 +1487,15 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('id: $id, ')
           ..write('theme: $theme, ')
           ..write('reportingCurrency: $reportingCurrency, ')
-          ..write('lbpPerUsdHundredths: $lbpPerUsdHundredths, ')
+          ..write('lbpPerUsd: $lbpPerUsd, ')
           ..write('onboardingCompleted: $onboardingCompleted')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-    id,
-    theme,
-    reportingCurrency,
-    lbpPerUsdHundredths,
-    onboardingCompleted,
-  );
+  int get hashCode =>
+      Object.hash(id, theme, reportingCurrency, lbpPerUsd, onboardingCompleted);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1530,7 +1503,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.id == this.id &&
           other.theme == this.theme &&
           other.reportingCurrency == this.reportingCurrency &&
-          other.lbpPerUsdHundredths == this.lbpPerUsdHundredths &&
+          other.lbpPerUsd == this.lbpPerUsd &&
           other.onboardingCompleted == this.onboardingCompleted);
 }
 
@@ -1538,35 +1511,34 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int> id;
   final Value<String> theme;
   final Value<String> reportingCurrency;
-  final Value<int?> lbpPerUsdHundredths;
+  final Value<Decimal?> lbpPerUsd;
   final Value<bool> onboardingCompleted;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.theme = const Value.absent(),
     this.reportingCurrency = const Value.absent(),
-    this.lbpPerUsdHundredths = const Value.absent(),
+    this.lbpPerUsd = const Value.absent(),
     this.onboardingCompleted = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
     this.theme = const Value.absent(),
     this.reportingCurrency = const Value.absent(),
-    this.lbpPerUsdHundredths = const Value.absent(),
+    this.lbpPerUsd = const Value.absent(),
     this.onboardingCompleted = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
     Expression<String>? theme,
     Expression<String>? reportingCurrency,
-    Expression<int>? lbpPerUsdHundredths,
+    Expression<String>? lbpPerUsd,
     Expression<bool>? onboardingCompleted,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (theme != null) 'theme': theme,
       if (reportingCurrency != null) 'reporting_currency': reportingCurrency,
-      if (lbpPerUsdHundredths != null)
-        'lbp_per_usd_hundredths': lbpPerUsdHundredths,
+      if (lbpPerUsd != null) 'lbp_per_usd': lbpPerUsd,
       if (onboardingCompleted != null)
         'onboarding_completed': onboardingCompleted,
     });
@@ -1576,14 +1548,14 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<int>? id,
     Value<String>? theme,
     Value<String>? reportingCurrency,
-    Value<int?>? lbpPerUsdHundredths,
+    Value<Decimal?>? lbpPerUsd,
     Value<bool>? onboardingCompleted,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
       theme: theme ?? this.theme,
       reportingCurrency: reportingCurrency ?? this.reportingCurrency,
-      lbpPerUsdHundredths: lbpPerUsdHundredths ?? this.lbpPerUsdHundredths,
+      lbpPerUsd: lbpPerUsd ?? this.lbpPerUsd,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
     );
   }
@@ -1600,8 +1572,10 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (reportingCurrency.present) {
       map['reporting_currency'] = Variable<String>(reportingCurrency.value);
     }
-    if (lbpPerUsdHundredths.present) {
-      map['lbp_per_usd_hundredths'] = Variable<int>(lbpPerUsdHundredths.value);
+    if (lbpPerUsd.present) {
+      map['lbp_per_usd'] = Variable<String>(
+        $SettingsTable.$converterlbpPerUsdn.toSql(lbpPerUsd.value),
+      );
     }
     if (onboardingCompleted.present) {
       map['onboarding_completed'] = Variable<bool>(onboardingCompleted.value);
@@ -1615,7 +1589,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('id: $id, ')
           ..write('theme: $theme, ')
           ..write('reportingCurrency: $reportingCurrency, ')
-          ..write('lbpPerUsdHundredths: $lbpPerUsdHundredths, ')
+          ..write('lbpPerUsd: $lbpPerUsd, ')
           ..write('onboardingCompleted: $onboardingCompleted')
           ..write(')'))
         .toString();
@@ -1650,7 +1624,7 @@ typedef $$AccountsTableCreateCompanionBuilder =
       required String id,
       required String name,
       required String type,
-      required int openingBalanceCents,
+      required Decimal openingBalance,
       Value<int> rowid,
     });
 typedef $$AccountsTableUpdateCompanionBuilder =
@@ -1658,7 +1632,7 @@ typedef $$AccountsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> name,
       Value<String> type,
-      Value<int> openingBalanceCents,
+      Value<Decimal> openingBalance,
       Value<int> rowid,
     });
 
@@ -1709,10 +1683,11 @@ class $$AccountsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get openingBalanceCents => $composableBuilder(
-    column: $table.openingBalanceCents,
-    builder: (column) => ColumnFilters(column),
-  );
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get openingBalance =>
+      $composableBuilder(
+        column: $table.openingBalance,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   Expression<bool> transactionsRefs(
     Expression<bool> Function($$TransactionsTableFilterComposer f) f,
@@ -1764,8 +1739,8 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get openingBalanceCents => $composableBuilder(
-    column: $table.openingBalanceCents,
+  ColumnOrderings<String> get openingBalance => $composableBuilder(
+    column: $table.openingBalance,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -1788,10 +1763,11 @@ class $$AccountsTableAnnotationComposer
   GeneratedColumn<String> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
 
-  GeneratedColumn<int> get openingBalanceCents => $composableBuilder(
-    column: $table.openingBalanceCents,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<Decimal, String> get openingBalance =>
+      $composableBuilder(
+        column: $table.openingBalance,
+        builder: (column) => column,
+      );
 
   Expression<T> transactionsRefs<T extends Object>(
     Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
@@ -1850,13 +1826,13 @@ class $$AccountsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> type = const Value.absent(),
-                Value<int> openingBalanceCents = const Value.absent(),
+                Value<Decimal> openingBalance = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion(
                 id: id,
                 name: name,
                 type: type,
-                openingBalanceCents: openingBalanceCents,
+                openingBalance: openingBalance,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1864,13 +1840,13 @@ class $$AccountsTableTableManager
                 required String id,
                 required String name,
                 required String type,
-                required int openingBalanceCents,
+                required Decimal openingBalance,
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion.insert(
                 id: id,
                 name: name,
                 type: type,
-                openingBalanceCents: openingBalanceCents,
+                openingBalance: openingBalance,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -2172,7 +2148,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       required String accountId,
       required String categoryId,
       required String type,
-      required int amountCents,
+      required Decimal amount,
       required String localDate,
       Value<String?> note,
       Value<int> rowid,
@@ -2183,7 +2159,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String> accountId,
       Value<String> categoryId,
       Value<String> type,
-      Value<int> amountCents,
+      Value<Decimal> amount,
       Value<String> localDate,
       Value<String?> note,
       Value<int> rowid,
@@ -2237,10 +2213,11 @@ class $$TransactionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get amountCents => $composableBuilder(
-    column: $table.amountCents,
-    builder: (column) => ColumnFilters(column),
-  );
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get amount =>
+      $composableBuilder(
+        column: $table.amount,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<String> get localDate => $composableBuilder(
     column: $table.localDate,
@@ -2300,8 +2277,8 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get amountCents => $composableBuilder(
-    column: $table.amountCents,
+  ColumnOrderings<String> get amount => $composableBuilder(
+    column: $table.amount,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2359,10 +2336,8 @@ class $$TransactionsTableAnnotationComposer
   GeneratedColumn<String> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
 
-  GeneratedColumn<int> get amountCents => $composableBuilder(
-    column: $table.amountCents,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<Decimal, String> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
 
   GeneratedColumn<String> get localDate =>
       $composableBuilder(column: $table.localDate, builder: (column) => column);
@@ -2426,7 +2401,7 @@ class $$TransactionsTableTableManager
                 Value<String> accountId = const Value.absent(),
                 Value<String> categoryId = const Value.absent(),
                 Value<String> type = const Value.absent(),
-                Value<int> amountCents = const Value.absent(),
+                Value<Decimal> amount = const Value.absent(),
                 Value<String> localDate = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -2435,7 +2410,7 @@ class $$TransactionsTableTableManager
                 accountId: accountId,
                 categoryId: categoryId,
                 type: type,
-                amountCents: amountCents,
+                amount: amount,
                 localDate: localDate,
                 note: note,
                 rowid: rowid,
@@ -2446,7 +2421,7 @@ class $$TransactionsTableTableManager
                 required String accountId,
                 required String categoryId,
                 required String type,
-                required int amountCents,
+                required Decimal amount,
                 required String localDate,
                 Value<String?> note = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -2455,7 +2430,7 @@ class $$TransactionsTableTableManager
                 accountId: accountId,
                 categoryId: categoryId,
                 type: type,
-                amountCents: amountCents,
+                amount: amount,
                 localDate: localDate,
                 note: note,
                 rowid: rowid,
@@ -2532,7 +2507,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int> id,
       Value<String> theme,
       Value<String> reportingCurrency,
-      Value<int?> lbpPerUsdHundredths,
+      Value<Decimal?> lbpPerUsd,
       Value<bool> onboardingCompleted,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
@@ -2540,7 +2515,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int> id,
       Value<String> theme,
       Value<String> reportingCurrency,
-      Value<int?> lbpPerUsdHundredths,
+      Value<Decimal?> lbpPerUsd,
       Value<bool> onboardingCompleted,
     });
 
@@ -2568,10 +2543,11 @@ class $$SettingsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get lbpPerUsdHundredths => $composableBuilder(
-    column: $table.lbpPerUsdHundredths,
-    builder: (column) => ColumnFilters(column),
-  );
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get lbpPerUsd =>
+      $composableBuilder(
+        column: $table.lbpPerUsd,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<bool> get onboardingCompleted => $composableBuilder(
     column: $table.onboardingCompleted,
@@ -2603,8 +2579,8 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get lbpPerUsdHundredths => $composableBuilder(
-    column: $table.lbpPerUsdHundredths,
+  ColumnOrderings<String> get lbpPerUsd => $composableBuilder(
+    column: $table.lbpPerUsd,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2634,10 +2610,8 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get lbpPerUsdHundredths => $composableBuilder(
-    column: $table.lbpPerUsdHundredths,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<Decimal?, String> get lbpPerUsd =>
+      $composableBuilder(column: $table.lbpPerUsd, builder: (column) => column);
 
   GeneratedColumn<bool> get onboardingCompleted => $composableBuilder(
     column: $table.onboardingCompleted,
@@ -2679,13 +2653,13 @@ class $$SettingsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> theme = const Value.absent(),
                 Value<String> reportingCurrency = const Value.absent(),
-                Value<int?> lbpPerUsdHundredths = const Value.absent(),
+                Value<Decimal?> lbpPerUsd = const Value.absent(),
                 Value<bool> onboardingCompleted = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 theme: theme,
                 reportingCurrency: reportingCurrency,
-                lbpPerUsdHundredths: lbpPerUsdHundredths,
+                lbpPerUsd: lbpPerUsd,
                 onboardingCompleted: onboardingCompleted,
               ),
           createCompanionCallback:
@@ -2693,13 +2667,13 @@ class $$SettingsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> theme = const Value.absent(),
                 Value<String> reportingCurrency = const Value.absent(),
-                Value<int?> lbpPerUsdHundredths = const Value.absent(),
+                Value<Decimal?> lbpPerUsd = const Value.absent(),
                 Value<bool> onboardingCompleted = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 theme: theme,
                 reportingCurrency: reportingCurrency,
-                lbpPerUsdHundredths: lbpPerUsdHundredths,
+                lbpPerUsd: lbpPerUsd,
                 onboardingCompleted: onboardingCompleted,
               ),
           withReferenceMapper: (p0) => p0

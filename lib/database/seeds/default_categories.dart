@@ -1,4 +1,4 @@
-import '../domain/models/transaction_type.dart';
+import '../../domain/models/transaction_type.dart';
 
 const defaultCategories =
     <({String id, String name, TransactionType type, String iconKey})>[

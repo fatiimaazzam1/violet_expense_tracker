@@ -4,9 +4,14 @@ import '../../domain/models/app_settings.dart';
 import '../../domain/models/category.dart';
 import '../../domain/models/transaction.dart';
 import '../../domain/models/transaction_type.dart';
-import '../repository_exception.dart';
+import '../errors/repository_exception.dart';
 
-/// Decodes values already read from SQLite, including domain validation.
+//Decodes values already read from SQLite, including domain validation.
+//<T> generic return type, allowing reuse for different models
+//Operation: name of te repo operation
+//decode: execute the mapping function
+//catch error and where occured
+
 T mapPersistedRow<T>(String operation, T Function() decode) {
   try {
     return decode();
@@ -31,7 +36,7 @@ Account mapAccount(AccountRow row) => Account(
     'cash' => AccountType.cash,
     _ => throw FormatException('Unknown account type', row.type),
   },
-  openingBalanceCents: row.openingBalanceCents,
+  openingBalance: row.openingBalance,
 );
 
 Category mapCategory(CategoryRow row) => Category(
@@ -48,7 +53,7 @@ Transaction mapTransaction(TransactionRow row) => Transaction(
   accountId: row.accountId,
   categoryId: row.categoryId,
   type: _readTransactionType(row.type),
-  amountCents: row.amountCents,
+  amount: row.amount,
   date: DateTime.parse(row.localDate),
   note: row.note,
 );
@@ -67,7 +72,7 @@ AppSettings mapSettings(SettingsRow row) => AppSettings(
       row.reportingCurrency,
     ),
   },
-  lbpPerUsdHundredths: row.lbpPerUsdHundredths,
+  lbpPerUsd: row.lbpPerUsd,
   onboardingCompleted: row.onboardingCompleted,
 );
 

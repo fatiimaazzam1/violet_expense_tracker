@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:hive/hive.dart';
 import 'package:violet_expense_tracker/controllers/expense_controller.dart';
 import 'package:violet_expense_tracker/controllers/settings_controller.dart';
 import 'package:violet_expense_tracker/models/expense.dart';
@@ -79,19 +78,13 @@ void main() {
     expect(find.text('No expenses this month'), findsOneWidget);
   });
 
-  testWidgets('Home and Welcome stay within a 320px phone layout', (
-    tester,
-  ) async {
+  testWidgets('Home stays within a 320px phone layout', (tester) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await _pumpApp(tester, FakeHiveService());
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-    Get.reset();
-    await _pumpApp(tester, FakeHiveService(), initialRoute: AppRoutes.welcome);
     expect(tester.takeException(), isNull);
   });
 
@@ -121,42 +114,13 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });
-
-  testWidgets('first launch can retry onboarding persistence before Home', (
-    tester,
-  ) async {
-    final service = FakeHiveService();
-    service.saveSettingFailure = HiveError('Simulated settings write failure.');
-    await _pumpApp(tester, service, initialRoute: AppRoutes.welcome);
-
-    await tester.tap(find.byKey(const Key('welcome.getStarted')));
-    await tester.pumpAndSettle();
-    await tester.drag(
-      find.byKey(const Key('welcome.scroll')),
-      const Offset(0, -350),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('welcome.saveError')), findsOneWidget);
-    expect(find.text('Get started'), findsOneWidget);
-    expect(service.settings, isEmpty);
-
-    service.saveSettingFailure = null;
-    await tester.tap(find.byKey(const Key('welcome.getStarted')));
-    await tester.pumpAndSettle();
-    expect(service.settings[HiveService.onboardingCompletedKey], isTrue);
-    expect(find.text('Expenses'), findsOneWidget);
-  });
 }
 
-Future<void> _pumpApp(
-  WidgetTester tester,
-  FakeHiveService service, {
-  String initialRoute = AppRoutes.home,
-}) async {
+Future<void> _pumpApp(WidgetTester tester, FakeHiveService service) async {
   await tester.pumpWidget(
     GetMaterialApp(
       initialBinding: _AppBinding(service),
-      initialRoute: initialRoute,
+      initialRoute: AppRoutes.home,
       getPages: AppPages.routes,
     ),
   );

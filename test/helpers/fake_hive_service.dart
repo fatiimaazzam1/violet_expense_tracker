@@ -22,7 +22,14 @@ class FakeHiveService extends HiveService {
   Object? deleteCategoryFailure;
   Object? getSettingFailure;
   Object? saveSettingFailure;
+  Object? initializationFailure;
   int expenseReadCount = 0;
+
+  @override
+  Future<void> initialize({String? directoryPath}) async {
+    final failure = initializationFailure;
+    if (failure != null) throw failure;
+  }
 
   @override
   Future<List<Expense>> getAllExpenses() async {

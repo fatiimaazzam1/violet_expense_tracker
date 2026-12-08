@@ -7,7 +7,7 @@ import '../controllers/expense_form_controller.dart';
 import '../views/expense_details_view.dart';
 import '../views/expense_form_view.dart';
 import '../views/main_navigation_view.dart';
-import '../views/welcome_view.dart';
+import '../views/onboarding_view.dart';
 import 'app_routes.dart';
 
 class AppPages {

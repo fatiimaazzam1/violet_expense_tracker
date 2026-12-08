@@ -1,7 +1,7 @@
 # Violet Expense Tracker — MVP and Implementation Roadmap
 
 **Target:** Task 2, PRD v2.0.0\
-**Task 2 status:** Phase 1 verified locally and in GitHub Actions. Phase 2 passed local checks and remains pending CI and final review. Later phases remain planned.
+**Task 2 status:** Phases 1 and 2 are verified locally and in GitHub Actions. Phase 3 is implemented and pending verification. The FR-38 Cash Balance Card is implemented and locally verified as an early, limited Phase 8 increment; the remaining Phase 8 scope and later phases remain planned.
 
 ## 1. Scope and authority
 
@@ -16,8 +16,8 @@ This roadmap follows ARCHITECTURE.md §12 and records milestone gates and curren
 | Phase | Scope and deliverable | Depends on | Main references | Status |
 | --- | --- | --- | --- | --- |
 | 1 — Domain and money foundation | Unified Transaction, typed Category, Account and relevant settings/domain contracts; exact USD cents parsing, formatting, range and financial-effect helpers. | Baseline review | FR-01–FR-07, FR-28, FR-36–FR-39; ADR-018, ADR-020–ADR-021, ADR-027–ADR-028 | Verified ([QA §5](QA.md#5-task-2-verification-record)) |
-| 2 — Drift and repository foundation | Compatible dependencies/code generation, versioned four-table schema, constraints, default seeding, DAOs/repository implementations, one database connection and dependency wiring foundation. Provide the Cash lifetime income/expense SQL aggregate and one-time repository access. Select indexes from actual queries. No Hive import. | 1 | FR-07, FR-18, FR-22, FR-28–FR-31, FR-38–FR-39; ADR-026–ADR-031, C-05 | Implemented — verification pending (Phase 2 CI and owner review, [QA §5](QA.md#5-task-2-verification-record)) |
-| 3 — Cash and onboarding | Welcome, prefilled USD opening balance, atomic Cash/onboarding completion, startup and retry behavior; reuse persisted account. | 1–2 | FR-29–FR-32, FR-35–FR-37; ADR-027, C-02, C-05 | Planned |
+| 2 — Drift and repository foundation | Compatible dependencies/code generation, versioned four-table schema, constraints, default seeding, DAOs/repository implementations, one database connection and dependency wiring foundation. Provide the Cash lifetime income/expense SQL aggregate and one-time repository access. Select indexes from actual queries. No Hive import. | 1 | FR-07, FR-18, FR-22, FR-28–FR-31, FR-38–FR-39; ADR-026–ADR-031, C-05 | Verified ([QA §5](QA.md#5-task-2-verification-record)) |
+| 3 — Cash and onboarding | Welcome, prefilled USD opening balance, atomic Cash/onboarding completion, startup and retry behavior; reuse persisted account. | 1–2 | FR-29–FR-32, FR-35–FR-37; ADR-027, C-02, C-05 | Implemented — verification pending (owner review and CI, [QA §5](QA.md#5-task-2-verification-record)) |
 | 4 — Typed categories | Income/expense defaults and management, active matching categories, protected defaults, active custom category renaming, deactivation, preserved references and reactivation. | 1–2 | FR-10, FR-18–FR-22, FR-42, FR-44; ADR-017, ADR-019, C-07 | Planned |
 | 5 — Unified transaction CRUD | Add/Details/Edit/Delete, stable ID, type changes, field validation, projected balance warning, confirmed writes and recovery. Read a fresh persisted Cash balance with the Phase 2 one-time aggregate and the opening balance to calculate projections. Revalidate relevant persisted state before committing a confirmed mutation. Includes first expense at zero balance. | 1–4 | FR-01–FR-07, FR-33–FR-35, FR-39; ADR-020–ADR-022, ADR-028 | Planned |
 | 6 — Reactive financial summaries | Reuse the Phase 2 lifetime SQL aggregation logic for watched summaries. Add current-month aggregation, Dart balance/net formulas, streams, GetX observables and month rollover. | 2–5 | FR-14, FR-16–FR-17, FR-38; ADR-028–ADR-031 | Planned |
@@ -25,6 +25,8 @@ This roadmap follows ARCHITECTURE.md §12 and records milestone gates and curren
 | 8 — Home, Transactions and navigation | Complete integrated Home summaries, history, filters, daily totals, Details/forms and four-tab shell. Verify all preceding workflows together; finish SQLite cutover. | 3–7 | FR-08–FR-14, FR-17, FR-33–FR-35, FR-38, FR-40–FR-41; ADR-025, C-08 | Planned |
 | 9 — Charts and reporting | Required current-month income/expense comparison and retained expense-category pie chart; correct totals, currency and empty states. | Core phases 1–8 implemented and verified | FR-15–FR-16; ADR-025, C-06 | Planned |
 | 10 — Final QA and delivery | Critical Flutter integration tests, manual Android checks, performance and final regression/CI verification, genuine screenshots and requested delivery artifacts. | 1–9 | NFR-01–NFR-07, PRD §8; ADR-032 | Planned |
+
+**Early Phase 8 increment — FR-38 Cash Balance Card:** Implemented and locally verified as recorded in [QA.md §5](QA.md#5-task-2-verification-record). This is a one-time Home read with retry, not a watched or continuously synchronized summary. It does not complete Phase 8: monthly summaries, unified history/navigation, charts and end-to-end verification remain planned.
 
 ### Phase completion gates
 
@@ -61,9 +63,9 @@ Use these progress labels: **Planned** (not started), **In progress**, **Impleme
 
 When recording progress, include phase/feature, actual status, relevant changed files or code references, QA evidence reference, and remaining limitations/dependencies. Record commit/CI references only when available.
 
-Phase 1 models and money rules live in `lib/domain/models/` and `lib/domain/money/`, with corresponding tests under `test/domain/`. The existing app still runs through Hive. See [QA.md §5](QA.md#5-task-2-verification-record) for local evidence and [REVIEW.md](REVIEW.md) for remaining cross-phase verification. FR-44 has its domain representation in Phase 1 and its operation and verification in Phase 4.
+Phase 1 models and money rules live in `lib/domain/models/` and `lib/domain/money/`, with corresponding tests under `test/domain/`. See [QA.md §5](QA.md#5-task-2-verification-record) for evidence and [REVIEW.md](REVIEW.md) for remaining cross-phase verification. FR-44 has its domain representation in Phase 1 and its operation and verification in Phase 4.
 
-Phase 2 adds `lib/database/`, `lib/repositories/`, `DriftRepositoryBinding` and the v1 schema export. The app still starts with Hive. Read the local Phase 2 evidence in QA.md and the pending CI and Phase 3 authorization in REVIEW.md.
+Phase 2 adds `lib/database/`, `lib/repositories/`, `DriftRepositoryBinding` and the v1 schema export. Phase 3 wires `main.dart`, the account repository and Welcome to SQLite for Cash setup. The existing expense shell and preferences continue to use Hive during the staged cutover. Android restart and cross-feature checks remain scheduled for later phases.
 
 ## 4. Documentation maintenance rules for Codex
 

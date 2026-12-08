@@ -1,9 +1,9 @@
 import '../../database/daos/category_dao.dart';
-import '../../database/category_name.dart';
-import '../../database/storage_codes.dart';
+import '../../database/utils/category_name.dart';
+import '../../database/utils/storage_codes.dart';
 import '../../domain/models/category.dart';
 import '../../domain/models/transaction_type.dart';
-import '../category_repository.dart';
+import '../contracts/category_repository.dart';
 import 'read_from_database.dart';
 import 'row_mappers.dart';
 
@@ -23,7 +23,9 @@ final class DriftCategoryRepository implements CategoryRepository {
 
   @override
   Future<Category?> findByName(TransactionType type, String name) async {
-    final key = normalizeCategoryName(name).key;
+    final key = normalizeCategoryName(
+      name,
+    ).key; //executes before db cause we prepare the search va;ue before with normalized key "food"
     const operation = 'findCategoryByName';
     final row = await readFromDatabase(
       operation,

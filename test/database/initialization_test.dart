@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:violet_expense_tracker/database/app_database.dart';
@@ -34,7 +35,7 @@ void main() {
       final settings = await db.select(db.settings).getSingle();
       expect(settings.theme, 'light');
       expect(settings.reportingCurrency, 'usd');
-      expect(settings.lbpPerUsdHundredths, isNull);
+      expect(settings.lbpPerUsd, isNull);
       expect(settings.onboardingCompleted, isFalse);
     },
   );
@@ -50,7 +51,8 @@ void main() {
       expect((await db.select(db.categories).get()).map((row) => row.id), [
         'collision',
       ]);
-      expect(await db.select(db.settings).get(), isEmpty);
+      final settings = await db.select(db.settings).getSingle();
+      expect(settings.onboardingCompleted, isFalse);
 
       await db.delete(db.categories).go();
       await db.initialize();
@@ -70,12 +72,12 @@ void main() {
       final writer = AppDatabase(NativeDatabase(file));
       try {
         await writer.initialize();
-        await insertCash(writer, openingBalanceCents: 250);
+        await insertCash(writer, openingBalance: Decimal.parse('2.50'));
         await insertCategory(writer, id: 'books', name: 'Books', active: false);
         await insertMovement(writer, categoryId: 'books', note: 'A paper copy');
         await writer.customStatement(
           "UPDATE settings SET theme = 'dark', reporting_currency = 'lbp', "
-          'lbp_per_usd_hundredths = 8950050, onboarding_completed = 1',
+          "lbp_per_usd = '89500.50', onboarding_completed = 1",
         );
       } finally {
         await writer.close();
@@ -86,8 +88,8 @@ void main() {
       await reader.initialize();
       expect(await reader.select(reader.categories).get(), hasLength(10));
       expect(
-        (await reader.select(reader.accounts).getSingle()).openingBalanceCents,
-        250,
+        (await reader.select(reader.accounts).getSingle()).openingBalance,
+        Decimal.parse('2.50'),
       );
       expect((await reader.categoryDao.findById('books'))?.isActive, isFalse);
       expect(
@@ -97,7 +99,7 @@ void main() {
       final settings = await reader.select(reader.settings).getSingle();
       expect(settings.theme, 'dark');
       expect(settings.reportingCurrency, 'lbp');
-      expect(settings.lbpPerUsdHundredths, 8950050);
+      expect(settings.lbpPerUsd, Decimal.parse('89500.50'));
       expect(settings.onboardingCompleted, isTrue);
       expect(
         (await reader.customSelect('PRAGMA foreign_keys').getSingle())

@@ -30,6 +30,7 @@ dependencies:
   
   # Generating Unique IDs for Offline Storage
   uuid: ^4.3.3
+  decimal: ^3.2.7
 
 dev_dependencies:
   flutter_test:

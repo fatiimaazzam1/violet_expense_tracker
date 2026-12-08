@@ -1,7 +1,7 @@
 # Violet Expense Tracker — Design Specification
 
 **Scope:** Task 2 — offline Income & Cash Tracker.\
-**Status:** Owner-approved product behavior translated into a target interaction specification; implementation and visual verification pending.\
+**Status:** Owner-approved target interaction specification. Phase 3 startup and Welcome are implemented. Device visual verification remains pending.\
 **Authority:** [PRD.md](PRD.md) v2.0.0; active [DECISIONS.md](DECISIONS.md), including ADR-017–032 and C-01–C-08; [ARCHITECTURE.md](ARCHITECTURE.md).\
 **Historical visual reference:** [Figma Make preview](https://www.figma.com/make/uRMVYs3ftoCm63REf8s3q2/Design-Violet-Expense-Tracker), as recorded in the original Task 1 DESIGN.md. Historical preview observations are not evidence of a complete source-resource export or final Flutter visual acceptance. Figma redesign and new design-tool inspection are not required for current Task 2 implementation.
 
@@ -14,7 +14,7 @@ This file defines Task 2 screen responsibilities, user interactions, required st
 - **Implementation guidance:** Flutter-native ways to realize the approved behavior. Exact widget choices, wording, spacing and layout may be reviewed within a feature; they do not add requirements.
 - **Unverified:** Details not established by the prior evidence or current contract. Do not invent exact Figma tokens, screenshots, assets or visual acceptance results.
 
-The current Task 1 source was previously documented as Flutter/GetX/Hive with Welcome, Home expense history, Dashboard, Categories, Settings, Expense Details and a shared form. The target is Flutter/GetX/Drift. The live checkout has not been inspected for this revision. See ARCHITECTURE.md for state, repository and persistence responsibilities; QA.md must record actual verification.
+The current shell retains the existing Home expense history, separate Dashboard, Categories, Settings, Expense Details and shared form. Home's Cash balance card uses a one-time Drift repository read; the existing expense history and other Hive-backed screens remain unchanged. See ARCHITECTURE.md for responsibilities and QA.md for verification.
 
 ## 2. Navigation and screen inventory
 
@@ -55,13 +55,15 @@ Retain the existing Welcome intent and privacy/offline messaging. Integrate an o
 - Opening balance is not an income transaction, not a history row and not part of monthly income or net.
 - A zero opening balance is valid and does not prevent Add Transaction. No income, top-up or debt entry is required before recording the first expense. Apply the soft warning described in §6 when needed.
 
-The exact placement of the amount field within the Welcome flow and exact copy are implementation choices; a new account-management screen is not required.
+Phase 3 retains the violet Welcome illustration and layout. The **Cash opening balance (USD)** field sits above **Confirm opening balance**. Validation appears below the field. During save the button is disabled and shows progress. A failed save displays a retry message and keeps the amount. Startup open, read or inconsistent-data failures show a separate **Retry** screen before Welcome or Home.
 
 ## 4. Home dashboard and reporting
 
 ### 4.1 Core financial presentation
 
 Show current Cash balance prominently at the top. Show current-local-calendar-month income, expenses and net separately. Current balance includes the opening balance and all recorded movements; monthly net is monthly income minus monthly expenses and excludes opening balance. Use the selected reporting currency for read-only amounts (see §8). Display negative balances accurately; do not clamp to zero or hide them. Valid empty aggregates are zero, not loading or storage errors.
+
+The implemented demonstration increment is a simple top-of-Home Cash card showing the current balance, lifetime income and lifetime expenses in USD. It loads once when the Home controller initializes, distinguishes loading, missing Cash and repository failure, and offers retry for a failed read. It uses the repository-backed lifetime totals and shared balance formula; it does not combine the Hive expense history with Drift data or claim live synchronization. The remaining monthly summaries, navigation integration and charts described here are still planned.
 
 Keep Add Transaction accessible without obscuring content or bottom navigation. Successful transaction writes update history and Home via the approved reactive architecture. History filters do not alter Home summaries. Month-dependent data follows the current local calendar month, including changes of month (FR-17). No independent manual balance edit is provided.
 
