@@ -42,7 +42,7 @@ class CashBalanceController extends GetxController {
         isMissingAccount.value = true;
         return false;
       }
-
+      //one time read not drift watch()
       final totals = await _transactions.getCashLifetimeTotals();
       if (totals == null) {
         isMissingAccount.value = true;

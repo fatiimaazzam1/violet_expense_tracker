@@ -13,6 +13,11 @@ import 'package:violet_expense_tracker/models/expense.dart';
 import 'package:violet_expense_tracker/routes/app_pages.dart';
 import 'package:violet_expense_tracker/routes/app_routes.dart';
 import 'package:violet_expense_tracker/services/hive_service.dart';
+import 'package:violet_expense_tracker/repositories/contracts/account_repository.dart';
+import 'package:violet_expense_tracker/repositories/contracts/transaction_repository.dart';
+
+import '../helpers/fake_account_repository.dart';
+import '../helpers/fake_transaction_repository.dart';
 
 void main() {
   late _FakeExpenseController expenseController;
@@ -380,6 +385,11 @@ class _FakeExpenseBinding extends Bindings {
     Get.put<SettingsController>(SettingsController(hiveService));
     Get.put<CategoryController>(
       CategoryController(hiveService, _expenseController),
+    );
+    Get.put<AccountRepository>(FakeAccountRepository(hasCash: true));
+
+    Get.put<TransactionRepository>(
+      FakeTransactionRepository(failFirstRead: false),
     );
   }
 }

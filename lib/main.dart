@@ -10,6 +10,7 @@ import 'repositories/errors/repository_exception.dart';
 import 'routes/app_pages.dart';
 import 'routes/app_routes.dart';
 import 'services/hive_service.dart';
+
 import 'views/startup_view.dart';
 
 void main() {
@@ -67,6 +68,7 @@ class _VioletExpenseTrackerAppState extends State<VioletExpenseTrackerApp> {
 
     if (!mounted) return;
     try {
+      //call binding
       final binding = _driftBinding ??= await widget.initializeDrift();
       if (!mounted) return;
       final cash = await binding.accountRepository.readInitializedCash();

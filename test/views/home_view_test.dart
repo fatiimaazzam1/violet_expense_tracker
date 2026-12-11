@@ -1,19 +1,17 @@
-import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:violet_expense_tracker/controllers/expense_controller.dart';
 import 'package:violet_expense_tracker/controllers/settings_controller.dart';
-import 'package:violet_expense_tracker/domain/models/account.dart';
-import 'package:violet_expense_tracker/domain/models/transaction.dart';
 import 'package:violet_expense_tracker/models/category.dart';
 import 'package:violet_expense_tracker/models/expense.dart';
 import 'package:violet_expense_tracker/repositories/contracts/account_repository.dart';
 import 'package:violet_expense_tracker/repositories/contracts/transaction_repository.dart';
-import 'package:violet_expense_tracker/repositories/errors/repository_exception.dart';
 import 'package:violet_expense_tracker/routes/app_pages.dart';
 import 'package:violet_expense_tracker/routes/app_routes.dart';
 import 'package:violet_expense_tracker/services/hive_service.dart';
+import '../helpers/fake_account_repository.dart';
+import '../helpers/fake_transaction_repository.dart';
 
 void main() {
   setUp(Get.reset);
@@ -273,60 +271,11 @@ class _HomeBinding extends Bindings {
   void dependencies() {
     Get.put<HiveService>(_hiveService);
     Get.put<SettingsController>(SettingsController(_hiveService));
-    Get.put<AccountRepository>(_FakeAccountRepository(hasCash: hasCash));
+    Get.put<AccountRepository>(FakeAccountRepository(hasCash: hasCash));
+
     Get.put<TransactionRepository>(
-      _FakeTransactionRepository(failFirstRead: failFirstTotalsRead),
+      FakeTransactionRepository(failFirstRead: failFirstTotalsRead),
     );
-  }
-}
-
-class _FakeAccountRepository implements AccountRepository {
-  _FakeAccountRepository({required this.hasCash});
-
-  final bool hasCash;
-
-  @override
-  Future<Account?> findCash() async => hasCash
-      ? Account(
-          id: 'cash',
-          name: 'Cash',
-          type: AccountType.cash,
-          openingBalance: Decimal.parse('6.00'),
-        )
-      : null;
-
-  @override
-  Future<Account?> readInitializedCash() => findCash();
-
-  @override
-  Future<Account> initializeCash(Decimal openingBalance) async => Account(
-    id: 'cash',
-    name: 'Cash',
-    type: AccountType.cash,
-    openingBalance: openingBalance,
-  );
-}
-
-class _FakeTransactionRepository implements TransactionRepository {
-  _FakeTransactionRepository({required this.failFirstRead});
-
-  final bool failFirstRead;
-  int _readCount = 0;
-
-  @override
-  Future<Transaction?> findById(String id) async => null;
-
-  @override
-  Future<CashLifetimeTotals?> getCashLifetimeTotals() async {
-    _readCount++;
-    if (failFirstRead && _readCount == 1) {
-      throw const RepositoryException(
-        operation: 'getCashLifetimeTotals',
-        kind: RepositoryFailureKind.storage,
-        cause: 'Simulated database failure',
-      );
-    }
-    return (income: Decimal.parse('10.25'), expense: Decimal.parse('2.50'));
   }
 }
 

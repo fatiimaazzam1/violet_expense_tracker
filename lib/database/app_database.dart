@@ -47,7 +47,8 @@ class AppDatabase extends _$AppDatabase {
   );
 
   //this method executes the default category seeding inside a database transaction
-  Future<void> initialize() => transaction(categoryDao.seedDefaults);
+  Future<void> initialize() =>
+      transaction(categoryDao.seedDefaults); //atomicity all or nothing
 }
 
 //An asynchronous operation that we can wait for, but that does not return a data value when successful.

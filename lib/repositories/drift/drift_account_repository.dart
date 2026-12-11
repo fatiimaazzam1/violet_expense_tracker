@@ -33,6 +33,7 @@ final class DriftAccountRepository implements AccountRepository {
   }
 
   @override
+  //read + consitency check
   Future<Account?> readInitializedCash() async {
     const operation = 'readInitializedCash';
     final row = await readFromDatabase(
@@ -45,6 +46,7 @@ final class DriftAccountRepository implements AccountRepository {
   }
 
   @override
+  //create cash and update onboarding status +consitency check
   Future<Account> initializeCash(Decimal openingBalance) async {
     const operation = 'initializeCash';
     UsdAmount.validateOpeningBalance(openingBalance);
@@ -82,7 +84,7 @@ final class DriftAccountRepository implements AccountRepository {
     return mapPersistedRow(operation, () => mapAccount(row));
   }
 
-  // Called inside a transaction so the two reads share a SQLite snapshot.
+  //check consistency between cash and onboiarding
   Future<AccountRow?> _readInitializationState(String operation) async {
     final settings = await _database
         .customSelect(

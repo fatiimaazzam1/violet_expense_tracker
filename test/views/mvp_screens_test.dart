@@ -8,6 +8,11 @@ import 'package:violet_expense_tracker/models/expense.dart';
 import 'package:violet_expense_tracker/routes/app_pages.dart';
 import 'package:violet_expense_tracker/routes/app_routes.dart';
 import 'package:violet_expense_tracker/services/hive_service.dart';
+import 'package:violet_expense_tracker/repositories/contracts/account_repository.dart';
+import 'package:violet_expense_tracker/repositories/contracts/transaction_repository.dart';
+
+import '../helpers/fake_account_repository.dart';
+import '../helpers/fake_transaction_repository.dart';
 
 import '../helpers/fake_hive_service.dart';
 
@@ -136,5 +141,10 @@ class _AppBinding extends Bindings {
   void dependencies() {
     Get.put<HiveService>(service);
     Get.put<SettingsController>(SettingsController(service));
+    Get.put<AccountRepository>(FakeAccountRepository(hasCash: true));
+
+    Get.put<TransactionRepository>(
+      FakeTransactionRepository(failFirstRead: false),
+    );
   }
 }

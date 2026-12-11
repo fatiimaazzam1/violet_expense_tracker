@@ -181,7 +181,7 @@ class _CashBalanceCard extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 SizedBox(width: 12),
-                Text('Loading Cash balance...'),
+                Flexible(child: Text('Loading Cash balance...')),
               ],
             );
           }

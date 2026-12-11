@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_print
+
 import 'package:get/get.dart';
 
 import '../controllers/cash_balance_controller.dart';
@@ -19,6 +21,7 @@ class MainBinding extends Bindings {
         ),
       );
     }
+
     if (!Get.isRegistered<ExpenseController>()) {
       Get.lazyPut<ExpenseController>(
         () => ExpenseController(Get.find<HiveService>()),
