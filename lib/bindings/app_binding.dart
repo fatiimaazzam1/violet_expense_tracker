@@ -13,6 +13,8 @@ class AppBinding extends Bindings {
 
   @override
   void dependencies() {
+    // Delegate database and repository registration
+    // to the existing DriftRepositoryBinding instance.
     _driftBinding.dependencies();
     Get.put<HiveService>(_hiveService, permanent: true);
     Get.put<SettingsController>(_settingsController, permanent: true);

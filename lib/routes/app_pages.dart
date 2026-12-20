@@ -10,6 +10,8 @@ import '../views/main_navigation_view.dart';
 import '../views/onboarding_view.dart';
 import 'app_routes.dart';
 
+// Connects routes to views and any associated bindings.
+// Route-level dependency injection.
 class AppPages {
   static final List<GetPage<dynamic>> routes = <GetPage<dynamic>>[
     GetPage<dynamic>(

@@ -15,20 +15,26 @@ import 'views/startup_view.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Give Flutter the root widget so it can start building the widget tree.
   runApp(VioletExpenseTrackerApp(hiveService: HiveService()));
 }
 
+// Describes the app's root widget.
 class VioletExpenseTrackerApp extends StatefulWidget {
-  // Injects storage dependencies to support testability.
+  // Injects storage dependencies.
   const VioletExpenseTrackerApp({
     required this.hiveService,
+    // Pass the initialization function itself so startup can call it later.
     this.initializeDrift = DriftRepositoryBinding.initialize,
+    // Flutter uses the widget's type and key to determine
+    // whether it can reuse the existing State.
     super.key,
   });
 
   final HiveService hiveService;
   final Future<DriftRepositoryBinding> Function() initializeDrift;
 
+  // Creates the State object that manages changing state and lifecycle callbacks.
   @override
   State<VioletExpenseTrackerApp> createState() =>
       _VioletExpenseTrackerAppState();
@@ -40,21 +46,22 @@ class _VioletExpenseTrackerAppState extends State<VioletExpenseTrackerApp> {
   late final _settingsController = SettingsController(widget.hiveService);
   DriftRepositoryBinding? _driftBinding;
   late Future<void> _startupAttempt;
-  String? _initialRoute; //can change during startup
-  String?
-  _startupError; //setstate tells flutter rebuild based on theses changes
+  String? _initialRoute; // Can change during startup.
+  // setState tells Flutter to schedule a rebuild when this value changes.
+  String? _startupError;
 
   @override
   void initState() {
     super.initState();
-    _startupAttempt =
-        _start(); //initial storage and existing preferences loading
+    // Store the Future<void> for cleanup. Flutter calls initState once per State.
+    // Start initializing storage and loading saved preferences.
+    _startupAttempt = _start();
   }
 
   Future<void> _start() async {
     try {
       await widget.hiveService.initialize();
-      if (!mounted) return; //stop start
+      if (!mounted) return; // Stop startup if the State has been removed.
       if (!await _settingsController.loadSettings()) {
         _showError('Could not load your saved preferences. Please retry.');
         return;
@@ -66,9 +73,13 @@ class _VioletExpenseTrackerAppState extends State<VioletExpenseTrackerApp> {
       return;
     }
 
+    // Check whether this State is still mounted in the widget tree.
+    // Stop execution if Flutter disposed of the State
+    // while waiting for the asynchronous operation.
     if (!mounted) return;
     try {
-      //call binding
+      // Call the binding initializer if needed.
+      // `??=` initializes and stores the binding only when _driftBinding is null.
       final binding = _driftBinding ??= await widget.initializeDrift();
       if (!mounted) return;
       final cash = await binding.accountRepository.readInitializedCash();
@@ -93,7 +104,7 @@ class _VioletExpenseTrackerAppState extends State<VioletExpenseTrackerApp> {
     }
   }
 
-  //Loading and error screens with Retry
+  // Retry clears the startup error so the startup screen shows loading again.
   void _retry() {
     if (_startupError == null) return;
     setState(() => _startupError = null);
@@ -102,17 +113,21 @@ class _VioletExpenseTrackerAppState extends State<VioletExpenseTrackerApp> {
 
   @override
   void dispose() {
-    //Performs cleanup when the application's root State is removed.
+    // Performs cleanup when the application's root State is removed.
+    // After startup finishes, close the database if one was initialized.
     unawaited(
       _startupAttempt.whenComplete(
-        () => _driftBinding?.database.close(), //close connnection
-      ), //db.close asynchronous opration
-    ); //wait statrup operation till finishing then afer that close the database
-    super.dispose(); //dispose doesnt wait for these 2 operations to finish
+        // Closing the database is an asynchronous operation.
+        () => _driftBinding?.database.close(),
+      ),
+    );
+    // dispose returns without waiting for startup or database closure.
+    super.dispose();
   }
 
+  // Each build describes the current UI. It displays the startup screen
+  // until storage is ready and the first route has been chosen.
   @override
-  //Displays the startup screen until storage is ready,
   Widget build(BuildContext context) {
     final theme = ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
@@ -126,14 +141,17 @@ class _VioletExpenseTrackerAppState extends State<VioletExpenseTrackerApp> {
         home: StartupView(errorMessage: _startupError, onRetry: _retry),
       );
     }
-    //then launches the main GetX application.
+    // Then build returns the main GetX application.
     return GetMaterialApp(
       title: 'Violet Expense Tracker',
+      // GetX uses initialBinding to register app-wide dependencies at startup.
       initialBinding: AppBinding(
         widget.hiveService,
         _settingsController,
+        // Pass the existing binding. `!` asserts it is non-null at this point.
         _driftBinding!,
       ),
+      // initialRoute selects the first named route.
       initialRoute: initialRoute,
       theme: theme,
       darkTheme: ThemeData(
@@ -144,6 +162,9 @@ class _VioletExpenseTrackerAppState extends State<VioletExpenseTrackerApp> {
         useMaterial3: true,
       ),
       themeMode: _settingsController.themeMode.value,
+      // getPages supplies the route definitions. When GetX opens Home,
+      // it calls MainBinding to register that route's controllers.
+      // Ordinary UI rebuilds do not re-register controllers.
       getPages: AppPages.routes,
     );
   }
