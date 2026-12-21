@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/category.dart';
-import 'category_icon.dart';
+import 'categories/category_icon.dart';
 
 const List<Category> defaultExpenseCategories = <Category>[
   Category(id: 'food', name: 'Food', iconKey: 'food', isDefault: true),

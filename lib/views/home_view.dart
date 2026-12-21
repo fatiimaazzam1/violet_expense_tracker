@@ -12,7 +12,7 @@ import '../models/category.dart';
 import '../models/expense.dart';
 import '../routes/app_routes.dart';
 import '../utils/currency_formatter.dart';
-import '../widgets/category_icon.dart';
+import '../widgets/categories/category_icon.dart';
 
 class HomeView extends GetView<ExpenseController> {
   const HomeView({super.key});

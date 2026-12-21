@@ -16,7 +16,7 @@ class TypedCategoryController extends GetxController {
 
   // REACTIVE VARIABLES
   // Receives and holds the latest categories.
-  final categories = <Category>[].obs;
+  final categories = <Category>[].obs; //empty list when app starts
 
   // Initially waiting for the first list from Drift.
   final isLoading = true.obs;
@@ -38,6 +38,7 @@ class TypedCategoryController extends GetxController {
   // Return only active income categories.
   //DATA already available in memory so no SQLITE communication here
   //Filtring data for presentation
+  // (where) return an collection of data Iterable so we convert it to a speific List
   List<Category> get incomeCategories {
     return categories.where((category) {
       return category.type == TransactionType.income && category.isActive;

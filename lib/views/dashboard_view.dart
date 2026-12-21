@@ -8,7 +8,7 @@ import '../controllers/expense_controller.dart';
 import '../controllers/settings_controller.dart';
 import '../models/category.dart';
 import '../utils/currency_formatter.dart';
-import '../widgets/category_icon.dart';
+import '../widgets/categories/category_icon.dart';
 
 class DashboardView extends GetView<ExpenseController> {
   const DashboardView({super.key});

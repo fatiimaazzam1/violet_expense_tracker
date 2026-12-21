@@ -136,14 +136,16 @@ class _VioletExpenseTrackerAppState extends State<VioletExpenseTrackerApp> {
     final initialRoute = _initialRoute;
     if (initialRoute == null) {
       return MaterialApp(
-        title: 'Violet Expense Tracker',
+        debugShowCheckedModeBanner: false,
+        title: 'Expense Tracker',
         theme: theme,
         home: StartupView(errorMessage: _startupError, onRetry: _retry),
       );
     }
     // Then build returns the main GetX application.
     return GetMaterialApp(
-      title: 'Violet Expense Tracker',
+      debugShowCheckedModeBanner: false,
+      title: 'Expense Tracker',
       // GetX uses initialBinding to register app-wide dependencies at startup.
       initialBinding: AppBinding(
         widget.hiveService,

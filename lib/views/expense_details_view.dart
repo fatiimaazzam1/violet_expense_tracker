@@ -9,7 +9,7 @@ import '../models/category.dart';
 import '../models/expense.dart';
 import '../routes/app_routes.dart';
 import '../utils/currency_formatter.dart';
-import '../widgets/category_icon.dart';
+import '../widgets/categories/category_icon.dart';
 
 class ExpenseDetailsView extends GetView<ExpenseController> {
   const ExpenseDetailsView({super.key});
