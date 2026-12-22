@@ -6,7 +6,10 @@ import 'category_icon.dart';
 
 // Manages the temporary UI state of the add category form.
 class CategoryFormDialog extends StatefulWidget {
-  const CategoryFormDialog({required this.type, super.key});
+  const CategoryFormDialog({
+    required this.type,
+    super.key,
+  }); //passes key to superclass statefulwidget
 
   final TransactionType type; // Received from parent CategoriesView.
 
@@ -20,6 +23,7 @@ class _CategoryFormDialogState extends State<CategoryFormDialog> {
   final TextEditingController _nameController = TextEditingController();
 
   @override
+  //called automatically by flutter when navigator.pop execute 
   void dispose() {
     // Release text controller resources when the dialog is removed.
     _nameController.dispose();
