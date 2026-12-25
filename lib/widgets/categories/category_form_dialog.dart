@@ -23,7 +23,7 @@ class _CategoryFormDialogState extends State<CategoryFormDialog> {
   final TextEditingController _nameController = TextEditingController();
 
   @override
-  //called automatically by flutter when navigator.pop execute 
+  //called automatically by flutter when navigator.pop execute
   void dispose() {
     // Release text controller resources when the dialog is removed.
     _nameController.dispose();

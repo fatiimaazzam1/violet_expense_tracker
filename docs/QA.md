@@ -1,7 +1,7 @@
 # Violet Expense Tracker — Task 2 Quality Assurance
 
 **Scope:** PRD v2.0.0, ADR-017–ADR-032, C-01–C-08.
-**Status:** Phases 1 and 2 are verified locally and in GitHub Actions. Phase 3 local evidence is recorded below. The FR-38 Cash Balance Card has focused local verification. Phase 3 CI, owner review and Task 2 delivery verification are pending.
+**Status:** Phases 1 and 2 are verified locally and in GitHub Actions. Phase 3 local evidence is recorded below. The FR-38 Cash Balance Card has focused local verification. The 2026-12-25 full local regression run passed after repairing widget-test category dependency bindings. Phase 3 CI, owner review and Task 2 delivery verification are pending.
 
 ## 1. Authority and evidence
 
@@ -193,3 +193,17 @@ Local verification used Windows, Flutter 3.41.5 and Dart 3.11.3. This is a focus
 | `git diff --check` and `git diff --cached --check` | Passed. |
 
 The first focused test attempt found a missing domain `Transaction` import in the new fake repository test; the import was added and the same focused command then passed. No database or opening-balance data was modified. Full-suite/CI, Android, and continuous-update behavior were not verified or claimed.
+
+### Widget category dependency repair — 2026-12-25
+
+The initial full-suite run passed 167 tests and failed 36 widget tests. Each failure came from a widget-test binding that supplied the account and transaction repositories but not `CategoryRepository`, which `MainBinding` now resolves for `TypedCategoryController` in the shared navigation shell. The 320px layout test's unexpected-exception assertion was a secondary symptom of that missing registration; it was not a separate layout failure.
+
+The bindings now register a shared test fake, and category-management widget assertions target the SQLite-backed typed-category UI contract. The former Hive expectations for adding a category to the legacy expense form and deleting/reassigning linked expenses were replaced with active custom-category creation, default protection and soft deactivation that preserves the category record. This widget coverage uses the fake repository; the Drift/SQLite persistence behavior remains exercised by the database and repository tests. This repair does not complete the Phase 4 acceptance gate or start transaction CRUD.
+
+| Command or check | Actual result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded test/controllers/typed_category_controller_test.dart test/views/category_management_test.dart` | Passed, 14 tests. |
+| `dart format .` | Passed, 111 files checked with zero changes. |
+| `flutter analyze --no-fatal-infos --no-fatal-warnings` | Passed, no issues (11.9 seconds on the final run). |
+| `flutter test --coverage` | Passed, 203 tests (01:05 on the final run). Coverage written to `coverage/lcov.info`. |
+| `git diff --check` | Passed. |

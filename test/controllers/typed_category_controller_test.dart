@@ -6,78 +6,8 @@ import 'package:violet_expense_tracker/controllers/typed_category_controller.dar
 import 'package:violet_expense_tracker/domain/models/category.dart';
 import 'package:violet_expense_tracker/domain/models/add_category_result.dart';
 import 'package:violet_expense_tracker/domain/models/transaction_type.dart';
-import 'package:violet_expense_tracker/repositories/contracts/category_repository.dart';
 import 'package:violet_expense_tracker/repositories/errors/repository_exception.dart';
-
-// Fake repository used only for testing.
-class FakeCategoryRepository implements CategoryRepository {
-  final streams = <StreamController<List<Category>>>[];
-
-  Object? writeFailure;
-  Completer<AddCategoryResult>? pendingAdd;
-  Completer<void>? cancellationGate;
-
-  AddCategoryResult addResult = AddCategoryResult.created;
-
-  int addCalls = 0;
-
-  StreamController<List<Category>> get currentStream => streams.last;
-
-  @override
-  Stream<List<Category>> watchCategories() {
-    final stream = StreamController<List<Category>>(
-      onCancel: () async {
-        await cancellationGate?.future;
-      },
-    );
-
-    streams.add(stream);
-    return stream.stream;
-  }
-
-  @override
-  Future<Category?> findById(String id) async => null;
-
-  @override
-  Future<Category?> findByName(TransactionType type, String name) async => null;
-
-  void checkFailure() {
-    final failure = writeFailure;
-
-    if (failure != null) {
-      throw failure;
-    }
-  }
-
-  @override
-  Future<AddCategoryResult> addCategory({
-    required String name,
-    required TransactionType type,
-    required String iconKey,
-  }) async {
-    addCalls++;
-    checkFailure();
-
-    if (pendingAdd != null) {
-      return pendingAdd!.future;
-    }
-
-    return addResult;
-  }
-
-  @override
-  Future<void> renameCategory({
-    required String id,
-    required String name,
-  }) async {
-    checkFailure();
-  }
-
-  @override
-  Future<void> deactivateCategory(String id) async {
-    checkFailure();
-  }
-}
+import '../helpers/fake_category_repository.dart';
 
 void main() {
   late FakeCategoryRepository repository;
@@ -212,7 +142,7 @@ void main() {
     expect(controller.isSaving.value, isFalse);
     expect(controller.writeError.value, isNull);
 
-    repository.addResult = AddCategoryResult.reactivated;
+    repository.nextAddResult = AddCategoryResult.reactivated;
 
     final restored = await controller.addCategory(
       name: 'Books',

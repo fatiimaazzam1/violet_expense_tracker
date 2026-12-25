@@ -9,7 +9,7 @@ import '../widgets/categories/category_form_dialog.dart';
 
 // Accesses the TypedCategoryController already registered through dependency injection.
 class CategoriesView extends GetView<TypedCategoryController> {
-  const CategoriesView({super.key}); //passes the widget key to its parent 
+  const CategoriesView({super.key}); //passes the widget key to its parent
 
   @override
   Widget build(BuildContext context) {
