@@ -6,6 +6,7 @@ import '../controllers/cash_balance_controller.dart';
 import '../controllers/category_controller.dart';
 import '../controllers/expense_controller.dart';
 import '../controllers/main_navigation_controller.dart';
+import '../controllers/transaction_controller.dart';
 import '../repositories/contracts/account_repository.dart';
 import '../repositories/contracts/transaction_repository.dart';
 import '../services/hive_service.dart';
@@ -23,6 +24,12 @@ class MainBinding extends Bindings {
           Get.find<AccountRepository>(),
           Get.find<TransactionRepository>(),
         ),
+      );
+    }
+
+    if (!Get.isRegistered<TransactionController>()) {
+      Get.lazyPut<TransactionController>(
+        () => TransactionController(Get.find<TransactionRepository>()),
       );
     }
 

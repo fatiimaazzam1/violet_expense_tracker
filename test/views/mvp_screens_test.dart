@@ -7,6 +7,7 @@ import 'package:violet_expense_tracker/controllers/settings_controller.dart';
 import 'package:violet_expense_tracker/models/expense.dart';
 import 'package:violet_expense_tracker/routes/app_pages.dart';
 import 'package:violet_expense_tracker/routes/app_routes.dart';
+import 'package:violet_expense_tracker/views/dashboard_view.dart';
 import 'package:violet_expense_tracker/services/hive_service.dart';
 import 'package:violet_expense_tracker/repositories/contracts/account_repository.dart';
 import 'package:violet_expense_tracker/repositories/contracts/category_repository.dart';
@@ -43,7 +44,7 @@ void main() {
       ],
     );
     await _pumpApp(tester, service);
-    await tester.tap(find.byKey(const Key('navigation.dashboard')));
+    _openLegacyDashboard();
     await tester.pumpAndSettle();
 
     expect(
@@ -78,7 +79,7 @@ void main() {
     tester,
   ) async {
     await _pumpApp(tester, FakeHiveService());
-    await tester.tap(find.byKey(const Key('navigation.dashboard')));
+    _openLegacyDashboard();
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('dashboard.empty')), findsOneWidget);
@@ -121,6 +122,11 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });
+}
+
+// Continue exercising the legacy chart independently of the new tab order.
+void _openLegacyDashboard() {
+  Get.to<void>(() => const Scaffold(body: DashboardView()));
 }
 
 Future<void> _pumpApp(WidgetTester tester, FakeHiveService service) async {

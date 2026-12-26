@@ -339,7 +339,8 @@ Future<void> _pumpApp(
 }
 
 Future<void> _openAddForm(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('home.addExpense')));
+  // The legacy form still has its own route during the Hive transition.
+  unawaited(Get.toNamed<void>(AppRoutes.addExpense));
   await tester.pumpAndSettle();
 }
 

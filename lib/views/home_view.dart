@@ -15,7 +15,9 @@ import '../utils/currency_formatter.dart';
 import '../widgets/categories/category_icon.dart';
 
 class HomeView extends GetView<ExpenseController> {
-  const HomeView({super.key});
+  const HomeView({required this.onAddTransaction, super.key});
+
+  final VoidCallback onAddTransaction;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +37,7 @@ class HomeView extends GetView<ExpenseController> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'EXPENSE TRACKER',
+                      'EARLIER RECORDS',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w700,
@@ -95,11 +97,10 @@ class HomeView extends GetView<ExpenseController> {
                 key: const Key('home.empty'),
                 icon: Icons.receipt_long_outlined,
                 message: 'No expenses yet',
-                description:
-                    'Add your first expense to start tracking your spending.',
-                actionLabel: 'Add expense',
-                actionKey: const Key('home.empty.addExpense'),
-                onAction: _openAddExpense,
+                description: 'New income and expenses appear in Transactions.',
+                actionLabel: 'Add Transaction',
+                actionKey: const Key('home.empty.addTransaction'),
+                onAction: onAddTransaction,
               );
             }
 
@@ -150,10 +151,6 @@ class HomeView extends GetView<ExpenseController> {
         expenseController: controller,
       ),
     );
-  }
-
-  void _openAddExpense() {
-    Get.toNamed<void>(AppRoutes.addExpense);
   }
 }
 

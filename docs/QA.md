@@ -207,3 +207,99 @@ The bindings now register a shared test fake, and category-management widget ass
 | `flutter analyze --no-fatal-infos --no-fatal-warnings` | Passed, no issues (11.9 seconds on the final run). |
 | `flutter test --coverage` | Passed, 203 tests (01:05 on the final run). Coverage written to `coverage/lcov.info`. |
 | `git diff --check` | Passed. |
+
+### Phase 5 transaction DAO and repository increment — 2026-12-25
+
+Local Windows checks on `develop` using the installed Flutter SDK and resolved dependencies.
+
+| Command | Result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded test/database/daos/transaction_dao_test.dart test/repositories/drift_transaction_repository_test.dart` | Passed, 18 isolated SQLite tests. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 113 files checked and zero changes. |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Passed, no issues after the fake repository updates. |
+| `flutter test --no-pub --coverage --reporter expanded` | Passed, 221 tests. Coverage written to `coverage/lcov.info`. |
+
+The initial sandboxed formatter and analyzer stalled at startup. Both checks completed using the installed SDK outside the sandbox. The DAO tests exercise ordered reads, committed stream changes and duplicate protection. Repository cases cover first expense at zero, cancellation by discarding a preview, type changes, retained inactive references, local dates, notes, amount limits, edit and deletion projections, ordinary deletion approval, stale and concurrent confirmations, and failure rollback with retry (QA-10, QA-12 through QA-14 and QA-21, persistence portions).
+
+This evidence covers the DAO and repository increment. Phase 5 controller, dialog, device and CI verification for these changes remain pending.
+
+### Phase 5 GetX transaction controller increment — 2026-12-25
+
+Local Windows checks on `develop` with the installed Flutter SDK and existing dependencies.
+
+| Command | Result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded test/controllers/transaction_controller_test.dart` | Passed, 14 tests with a controlled fake repository and the GetX binding. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 115 files checked and zero changes. |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
+| `flutter test --no-pub --coverage --reporter expanded` | Passed, 235 tests (01:23). |
+
+The first focused run failed to compile because teardown awaited the synchronous `Get.reset()`. Removing the invalid await fixed teardown. The initial 13 cases passed on rerun. A further case checks retry after the history stream ends unexpectedly. The final focused run includes all 14 cases.
+
+The tests cover a single history subscription, snapshot replacement, independent read and write failures, retry and disposal, add/edit/delete coordination, duplicate submissions, cancellation, renewed approval, stale dialog actions and recovery after failed approval. Repository tests cover the financial and atomic persistence rules. Form, dialog, Android and CI evidence for this increment remains pending.
+
+### Transaction UI increment — 2026-12-26
+
+Local Flutter checks on Windows, branch `develop`, using the existing SDK and dependencies.
+
+| Check | Result |
+| --- | --- |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 118 files checked and zero changes. |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
+| `flutter test --no-pub --reporter expanded test/views/transactions_view_test.dart test/app_startup_test.dart test/views/mvp_screens_test.dart test/views/home_view_test.dart test/views/expense_form_view_test.dart` | Passed, 44 tests. |
+| `flutter test --no-pub --coverage --reporter expanded` | Passed, 245 tests in 01:09, with local coverage in `coverage/lcov.info`. |
+| `git diff --check` | Passed. |
+
+Nine focused widget cases exercise the named Add route and history through GetX with fake repositories. They cover loading and retry, both empty states, local-day ordering, filtered totals, signed values, live inactive labels, clearing incompatible assignments, exact USD input, the date ceiling, deactivation, stable draft ID, double submission, back and cancellation, stale actions, renewed approval and failure recovery. A further 320px widget case uses the startup shell with in-memory Drift/SQLite. It checks zero saved rows during the first deficit preview, one Cash expense after approval, watched history and the refreshed Home balance. The legacy Dashboard and expense form retain separate regression coverage through test-only navigation to the chart and the existing expense route.
+
+Early widget runs exposed a GetX named-route result cast and a continuously animating form spinner behind the warning. The caller now reads the dynamically registered result and checks for explicit success. The progress indicator follows repository writes while the form remains locked across approvals. The retry test initially stalled awaiting stream cancellation in the widget test clock. The fake now supplies asynchronous cancellation in the test zone. The first analyzer run also flagged a missing pair of braces on the existing submission guard. The focused rerun and complete suite passed after these corrections.
+
+This increment covers creation and type-filtered history. Details, edit/delete presentation, other filters and live summaries remain planned. Android device, visual fidelity, performance and CI verification for this change remain pending.
+
+### Transactions history, filters and read-only Details — 2026-12-26
+
+Local Flutter checks on Windows on the existing `develop` checkout using the installed SDK and resolved packages.
+
+| Check | Result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded test/views/transactions_view_test.dart test/repositories/drift_transaction_repository_test.dart test/views/category_management_test.dart` | Passed, 33 cases before the final narrow-layout and swipe cases. |
+| `flutter test --no-pub --reporter expanded test/views/transactions_view_test.dart` | Passed, 16 focused history and form widget tests. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 123 files checked and zero changes. |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
+| `flutter test --no-pub --coverage --reporter expanded` | Passed, 253 tests (01:42). |
+| `git diff --check` | Passed. |
+
+QA-17 and QA-24 widget cases exercise tab taps and swipes with one live history subscription, type-compatible category choices, inactive historical records, multiple selections, a leap day, open-ended and inclusive ranges, reversed-range feedback, Cancel, Apply and Clear. They check filtered daily totals, tile alignment and signed amounts, Details by ID, disappearance of an open record, and return to the previous filters. A 320px dark-theme widget case uses a long note and the maximum USD amount (QA-27).
+
+QA-09 covers past-month navigation, past-year input, the picker ceiling of today and an invalid future entry. An isolated SQLite repository case verifies that a future update fails, leaves the saved date intact and permits a subsequent past-year correction under the same ID. Existing add and category tests remain in the full suite. The transaction Edit/Delete screens, device runs and CI verification for this increment remain pending.
+
+### Daily header presentation by history tab — 2026-12-26
+
+The focused widget test switches All → Income → Expense → All with mixed records on one day. It checks signed, colored summaries in All, a single neutral amount beside each filtered date, omission of redundant labels and opposite-type zero totals, and the original signs and colors on the individual tiles. Category and multiple-day tests also check the filtered amounts (FR-08, FR-40, QA-17).
+
+| Local check on `develop` | Result |
+| --- | --- |
+| `flutter test --no-pub --reporter expanded test/views/transactions_view_test.dart test/app_startup_test.dart` | Passed, 24 cases. |
+| `flutter test --no-pub --coverage --reporter expanded` | Passed, 254 tests with coverage. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 123 files checked and zero changes. |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
+| `git diff --check` | Passed. |
+
+Device and CI checks for this presentation change remain pending.
+
+### Transaction Edit and Delete UI — 2026-12-26
+
+On `develop`, 53 focused history widget, controller and Drift repository tests passed together. Coverage includes prefilled drafts, retention of an inactive category, type changes, validation, retry, cancellation, renewed approval and filtered history. A separate startup widget test with in-memory SQLite passed. It checked identity preservation, Cash refresh after each committed change, and that the row survived until explicit deletion approval.
+
+| Local check | Result |
+| --- | --- |
+| `flutter test --no-pub --coverage --reporter expanded` | Passed, 261 tests including the tab-specific daily headers. |
+| `dart format --output=none --set-exit-if-changed .` | Passed, 124 files checked and zero changes. |
+| `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings` | Passed, no issues. |
+| `git diff --check` | Passed. |
+
+Android and CI checks for this increment remain pending.
+
+### Transaction filter dialog (QA-17) — 2026-12-26
+
+All 23 widget tests in `test/views/transactions_view_test.dart` passed locally. Clear keeps the dialog open with both dates and all category chips cleared. Cancel preserves the applied filters when reopening the dialog. Apply commits the reset on the selected tab. Formatting passed across 124 files and analysis found no issues.

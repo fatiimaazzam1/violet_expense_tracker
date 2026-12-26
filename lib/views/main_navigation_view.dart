@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/cash_balance_controller.dart';
 import '../controllers/main_navigation_controller.dart';
 import '../routes/app_routes.dart';
 import 'categories_view.dart';
-import 'dashboard_view.dart';
 import 'home_view.dart';
 import 'settings_view.dart';
+import 'transactions_view.dart';
 
 class MainNavigationView extends GetView<MainNavigationController> {
   const MainNavigationView({super.key});
 
-  static const List<Widget> _destinations = <Widget>[
-    HomeView(),
-    DashboardView(),
-    CategoriesView(),
-    SettingsView(),
-  ];
+  Future<void> _addTransaction(BuildContext context) async {
+    final saved = await Get.toNamed<dynamic>(AppRoutes.addTransaction);
+    if (saved != true || !context.mounted) return;
+    controller.selectTab(1);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Transaction saved')));
+    // Refresh the existing one-time Cash card after a committed save.
+    await Get.find<CashBalanceController>().loadCashBalance();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,14 +29,22 @@ class MainNavigationView extends GetView<MainNavigationController> {
       final selectedIndex = controller.selectedIndex.value;
       return Scaffold(
         body: SafeArea(
-          child: IndexedStack(index: selectedIndex, children: _destinations),
+          child: IndexedStack(
+            index: selectedIndex,
+            children: [
+              HomeView(onAddTransaction: () => _addTransaction(context)),
+              const TransactionsView(),
+              const CategoriesView(),
+              const SettingsView(),
+            ],
+          ),
         ),
-        floatingActionButton: selectedIndex == 0
+        floatingActionButton: selectedIndex == 0 || selectedIndex == 1
             ? FloatingActionButton.extended(
-                key: const Key('home.addExpense'),
-                onPressed: () => Get.toNamed<void>(AppRoutes.addExpense),
+                key: const Key('addTransaction'),
+                onPressed: () => _addTransaction(context),
                 icon: const Icon(Icons.add),
-                label: const Text('Add expense'),
+                label: const Text('Add Transaction'),
               )
             : null,
         bottomNavigationBar: NavigationBar(
@@ -45,10 +58,10 @@ class MainNavigationView extends GetView<MainNavigationController> {
               label: 'Home',
             ),
             NavigationDestination(
-              key: Key('navigation.dashboard'),
-              icon: Icon(Icons.pie_chart_outline),
-              selectedIcon: Icon(Icons.pie_chart),
-              label: 'Dashboard',
+              key: Key('navigation.transactions'),
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long),
+              label: 'Transactions',
             ),
             NavigationDestination(
               key: Key('navigation.categories'),

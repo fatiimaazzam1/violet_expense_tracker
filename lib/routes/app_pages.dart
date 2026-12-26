@@ -7,6 +7,8 @@ import '../controllers/expense_form_controller.dart';
 import '../views/expense_details_view.dart';
 import '../views/expense_form_view.dart';
 import '../views/main_navigation_view.dart';
+import '../views/transaction_details_view.dart';
+import '../views/transaction_form_view.dart';
 import '../views/onboarding_view.dart';
 import 'app_routes.dart';
 
@@ -23,6 +25,24 @@ class AppPages {
       name: AppRoutes.welcome,
       page: () => const WelcomeView(),
       binding: OnboardingBinding(),
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.addTransaction,
+      page: () => const TransactionFormView(),
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.editTransaction,
+      page: () {
+        final id = Get.arguments;
+        return TransactionFormView.edit(id: id is String ? id : '');
+      },
+    ),
+    GetPage<dynamic>(
+      name: AppRoutes.transactionDetails,
+      page: () {
+        final id = Get.arguments;
+        return TransactionDetailsView(transactionId: id is String ? id : null);
+      },
     ),
     GetPage<dynamic>(
       name: AppRoutes.addExpense,

@@ -11,6 +11,7 @@ import 'package:violet_expense_tracker/main.dart';
 import 'package:violet_expense_tracker/repositories/contracts/account_repository.dart';
 import 'package:violet_expense_tracker/services/hive_service.dart';
 
+import 'database/database_fixtures.dart';
 import 'helpers/fake_hive_service.dart';
 
 final _openingBalance = find.byKey(const Key('welcome.openingBalance'));
@@ -20,6 +21,118 @@ final _retry = find.text('Retry');
 void main() {
   setUp(Get.reset);
   tearDown(Get.reset);
+
+  testWidgets(
+    'edit and delete refresh one watched SQLite row and the Home Cash card',
+    (tester) async {
+      final startup = _StartupFixture(
+        prepare: (binding) async {
+          await binding.accountRepository.initializeCash(Decimal.fromInt(100));
+          await insertMovement(
+            binding.database,
+            id: 'existing',
+            amount: '10.00',
+          );
+        },
+      );
+      await startup.launch(tester, FakeHiveService());
+      final dao = startup.binding.database.transactionDao;
+      final home = find.byKey(const Key('navigation.home'));
+      final history = find.byKey(const Key('navigation.transactions'));
+      final tile = find.byKey(const ValueKey('transaction.existing'));
+      await _pumpUntilVisible(tester, history);
+      await tester.tap(history);
+      await _pumpUntilVisible(tester, tile);
+      await tester.tap(tile);
+      final edit = find.byKey(const Key('transaction.edit'));
+      await _pumpUntilVisible(tester, edit);
+      await tester.ensureVisible(edit);
+      await tester.tap(edit);
+      final amount = find.byKey(const Key('transaction.amount'));
+      await _pumpUntilVisible(tester, amount);
+      expect(find.text('10.00'), findsOneWidget);
+      await tester.enterText(amount, '18.09');
+      final save = find.text('Save changes');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await _pumpUntilVisible(tester, find.text(r'-$18.09'));
+      final rows = await tester.runAsync(dao.getTransactions);
+      expect(rows, hasLength(1));
+      expect(rows!.single.id, 'existing');
+      expect(rows.single.accountId, 'cash');
+      expect(rows.single.amount, Decimal.parse('18.09'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(tile, findsOneWidget);
+      await tester.tap(home);
+      await _pumpUntilVisible(tester, find.text(r'$81.91'));
+
+      await tester.tap(history);
+      await _pumpUntilVisible(tester, tile);
+      await tester.tap(tile);
+      final remove = find.byKey(const Key('transaction.delete'));
+      await _pumpUntilVisible(tester, remove);
+      await tester.ensureVisible(remove);
+      await tester.pumpAndSettle();
+      await tester.tap(remove);
+      final approve = find.widgetWithText(FilledButton, 'Delete');
+      await _pumpUntilVisible(tester, approve);
+      expect(await tester.runAsync(dao.getTransactions), hasLength(1));
+      await tester.tap(approve);
+      await _pumpUntilVisible(tester, find.text('No transactions yet'));
+      expect(await tester.runAsync(dao.getTransactions), isEmpty);
+      await tester.tap(home);
+      await _pumpUntilVisible(tester, find.text(r'$100.00'));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'first zero-Cash expense confirms once and reaches Drift history on a narrow phone',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final startup = _StartupFixture(
+        prepare: (binding) async {
+          await binding.accountRepository.initializeCash(Decimal.zero);
+        },
+      );
+      await startup.launch(tester, FakeHiveService());
+      final add = find.byKey(const Key('addTransaction'));
+      await _pumpUntilVisible(tester, add);
+      await tester.tap(add);
+      final food = find.byKey(const Key('transaction.category.food'));
+      await _pumpUntilVisible(tester, food);
+      await tester.enterText(find.byKey(const Key('transaction.amount')), '50');
+      await tester.tap(food);
+      final save = find.text('Save');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await _pumpUntilVisible(tester, find.text('Confirm'));
+      final dao = startup.binding.database.transactionDao;
+      expect(await tester.runAsync(dao.getTransactions), isEmpty);
+      await tester.tap(find.text('Confirm'));
+      await _pumpUntilVisible(tester, find.text(r'-$50.00'));
+      expect(find.text('Food'), findsOneWidget);
+      expect(find.text('Transaction saved'), findsOneWidget);
+      final rows = await tester.runAsync(dao.getTransactions);
+      expect(rows, hasLength(1));
+      expect(rows!.single.amount, Decimal.fromInt(50));
+      expect(rows.single.accountId, 'cash');
+      await tester.tap(find.byKey(const Key('navigation.home')));
+      await _pumpUntilVisible(
+        tester,
+        find.byKey(const Key('home.cashBalance')),
+      );
+      expect(find.text(r'-$50.00'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'legacy Hive flag cannot skip explicit zero confirmation at 320 px',

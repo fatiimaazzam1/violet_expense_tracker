@@ -1,6 +1,7 @@
 import '../../domain/models/transaction_type.dart';
 
-const cashAccountId = 'cash';
+export '../../domain/models/account.dart' show cashAccountId;
+
 const settingsId = 1;
 
 String transactionTypeCode(TransactionType type) => switch (type) {

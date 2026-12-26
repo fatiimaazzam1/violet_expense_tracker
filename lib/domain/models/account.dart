@@ -2,6 +2,8 @@ import 'package:decimal/decimal.dart';
 
 import '../money/usd_amount.dart';
 
+const cashAccountId = 'cash';
+
 enum AccountType { cash }
 
 final class Account {

@@ -6,6 +6,7 @@ import '../widgets/categories/category_icon.dart';
 import '../domain/models/transaction_type.dart';
 import '../domain/models/add_category_result.dart';
 import '../widgets/categories/category_form_dialog.dart';
+import '../widgets/rounded_tab_bar.dart';
 
 // Accesses the TypedCategoryController already registered through dependency injection.
 class CategoriesView extends GetView<TypedCategoryController> {
@@ -32,27 +33,11 @@ class CategoriesView extends GetView<TypedCategoryController> {
               ),
             ),
             const SizedBox(height: 16),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              // TabBar updates the selection that TabBarView listens to.
-              child: TabBar(
-                padding: const EdgeInsets.all(4),
-                dividerHeight: 0,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: BoxDecoration(
-                  color: colors.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                labelColor: colors.onPrimaryContainer,
-                unselectedLabelColor: colors.onSurfaceVariant,
-                tabs: const [
-                  Tab(text: 'Income'),
-                  Tab(text: 'Expense'),
-                ],
-              ),
+            const RoundedTabBar(
+              tabs: [
+                Tab(text: 'Income'),
+                Tab(text: 'Expense'),
+              ],
             ),
             const SizedBox(height: 16),
             // Expanded gives the tab pages a bounded height from the space below the header.

@@ -20,6 +20,37 @@ class TransactionDao extends DatabaseAccessor<AppDatabase>
     transactions,
   )..where((row) => row.id.equals(id))).getSingleOrNull();
 
+  SimpleSelectStatement<$TransactionsTable, TransactionRow> _history() =>
+      select(transactions)..orderBy([
+        (row) => OrderingTerm.desc(row.localDate),
+        (row) => OrderingTerm.asc(row.id),
+      ]);
+
+  Future<List<TransactionRow>> getTransactions() => _history().get();
+
+  Stream<List<TransactionRow>> watchTransactions() => _history().watch();
+
+  Future<void> insertTransaction(TransactionRow entry) async {
+    await into(transactions).insert(entry);
+  }
+
+  Future<int> updateTransaction(TransactionRow entry) =>
+      (update(transactions)..where((row) => row.id.equals(entry.id))).write(
+        TransactionsCompanion(
+          categoryId: Value(entry.categoryId),
+          type: Value(entry.type),
+          amount: Value(entry.amount),
+          localDate: Value(entry.localDate),
+          note: Value(entry.note),
+        ),
+      );
+
+  Future<int> deleteTransaction(String id) =>
+      (delete(transactions)..where((row) => row.id.equals(id))).go();
+
+  Future<AccountRow?> findAccount(String id) =>
+      (select(accounts)..where((row) => row.id.equals(id))).getSingleOrNull();
+
   // Calculates exact lifetime income and expense totals for an account.
   Future<({Decimal income, Decimal expense})?> lifetimeTotals(
     String accountId,

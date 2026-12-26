@@ -2,10 +2,11 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:violet_expense_tracker/controllers/cash_balance_controller.dart';
 import 'package:violet_expense_tracker/domain/models/account.dart';
-import 'package:violet_expense_tracker/domain/models/transaction.dart';
 import 'package:violet_expense_tracker/repositories/contracts/account_repository.dart';
 import 'package:violet_expense_tracker/repositories/contracts/transaction_repository.dart';
 import 'package:violet_expense_tracker/repositories/errors/repository_exception.dart';
+
+import '../helpers/fake_transaction_repository.dart';
 
 void main() {
   test('loads exact lifetime totals and calculates the Cash balance', () async {
@@ -97,16 +98,14 @@ class _FakeAccountRepository implements AccountRepository {
   );
 }
 
-class _FakeTransactionRepository implements TransactionRepository {
+class _FakeTransactionRepository extends FakeTransactionRepository {
   _FakeTransactionRepository({CashLifetimeTotals? totals, this.failure})
-    : totals = totals ?? (income: Decimal.zero, expense: Decimal.zero);
+    : totals = totals ?? (income: Decimal.zero, expense: Decimal.zero),
+      super(failFirstRead: false);
 
   CashLifetimeTotals? totals;
   Object? failure;
   int calls = 0;
-
-  @override
-  Future<Transaction?> findById(String id) async => null;
 
   @override
   Future<CashLifetimeTotals?> getCashLifetimeTotals() async {

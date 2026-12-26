@@ -56,8 +56,8 @@ void main() {
 
     expect(find.byKey(const Key('home.empty')), findsOneWidget);
     expect(find.text('No expenses yet'), findsOneWidget);
-    expect(find.byKey(const Key('home.addExpense')), findsOneWidget);
-    expect(find.byKey(const Key('home.empty.addExpense')), findsOneWidget);
+    expect(find.byKey(const Key('addTransaction')), findsOneWidget);
+    expect(find.byKey(const Key('home.empty.addTransaction')), findsOneWidget);
   });
 
   testWidgets('shows expenses grouped by date with amounts and categories', (
@@ -129,14 +129,14 @@ void main() {
     expect(find.byKey(const Key('home.empty')), findsOneWidget);
   });
 
-  testWidgets('Add expense opens the existing form route', (tester) async {
+  testWidgets('Home opens the shared Add Transaction form', (tester) async {
     await _pumpHome(tester);
 
-    await tester.tap(find.byKey(const Key('home.addExpense')));
+    await tester.tap(find.byKey(const Key('addTransaction')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Add Expense'), findsOneWidget);
-    expect(find.byKey(const Key('expense.form')), findsOneWidget);
+    expect(find.text('Add Transaction'), findsOneWidget);
+    expect(find.byKey(const Key('transaction.amount')), findsOneWidget);
   });
 
   testWidgets('category filter shows only matching expenses', (tester) async {

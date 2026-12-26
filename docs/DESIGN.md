@@ -14,7 +14,7 @@ This file defines Task 2 screen responsibilities, user interactions, required st
 - **Implementation guidance:** Flutter-native ways to realize the approved behavior. Exact widget choices, wording, spacing and layout may be reviewed within a feature; they do not add requirements.
 - **Unverified:** Details not established by the prior evidence or current contract. Do not invent exact Figma tokens, screenshots, assets or visual acceptance results.
 
-The current shell retains the existing Home expense history, separate Dashboard, Categories, Settings, Expense Details and shared form. Home's Cash balance card uses a one-time Drift repository read; the existing expense history and other Hive-backed screens remain unchanged. See ARCHITECTURE.md for responsibilities and QA.md for verification.
+The shell now shows Home, Transactions, Categories and Settings. The violet Material 3 Add Transaction action on Home and Transactions opens a named form. Home retains its earlier Hive expense list and refreshes its SQLite Cash card after a successful add, edit or deletion. The legacy Dashboard is outside the tab bar. Charts and reactive summaries remain planned.
 
 ## 2. Navigation and screen inventory
 
@@ -63,7 +63,7 @@ Phase 3 retains the violet Welcome illustration and layout. The **Cash opening b
 
 Show current Cash balance prominently at the top. Show current-local-calendar-month income, expenses and net separately. Current balance includes the opening balance and all recorded movements; monthly net is monthly income minus monthly expenses and excludes opening balance. Use the selected reporting currency for read-only amounts (see §8). Display negative balances accurately; do not clamp to zero or hide them. Valid empty aggregates are zero, not loading or storage errors.
 
-The implemented demonstration increment is a simple top-of-Home Cash card showing the current balance, lifetime income and lifetime expenses in USD. It loads once when the Home controller initializes, distinguishes loading, missing Cash and repository failure, and offers retry for a failed read. It uses the repository-backed lifetime totals and shared balance formula; it does not combine the Hive expense history with Drift data or claim live synchronization. The remaining monthly summaries, navigation integration and charts described here are still planned.
+The implemented demonstration increment is a simple top-of-Home Cash card showing the current balance, lifetime income and lifetime expenses in USD. It loads when Home initializes and refreshes after a successful add, edit, deletion or manual retry, distinguishes loading, missing Cash and repository failure, and offers retry for a failed read. It uses the repository-backed lifetime totals and shared balance formula; it does not combine the Hive expense history with Drift data or claim live synchronization. The remaining monthly summaries and charts described here are still planned.
 
 Keep Add Transaction accessible without obscuring content or bottom navigation. Successful transaction writes update history and Home via the approved reactive architecture. History filters do not alter Home summaries. Month-dependent data follows the current local calendar month, including changes of month (FR-17). No independent manual balance edit is provided.
 
@@ -78,12 +78,14 @@ Use the selected reporting currency for amounts/labels. Both charts are independ
 
 ## 5. Transactions history and Details
 
+**Implemented increment.** Transactions and Categories share the same rounded Material tabs. All, Income and Expense support taps and horizontal swipes. Transactions displays a separate tappable card for each row with the linked icon and name, optional note and trailing signed USD amount. The filter button opens a draft with category chips and optional start and end days. Clear deselects all categories and resets both dates in the open dialog. Cancel discards the draft. Apply commits valid selections and closes the dialog. Changing type keeps the dates and removes incompatible category IDs. Inactive choices appear when linked to historical rows. Totals include only the visible records. Loading, retry, first-use empty and filtered-empty states are available.
+
 ### 5.1 History
 
 - Display income and expense movements together, sorted newest first by transaction date, grouped by local calendar day (e.g., Today, Yesterday or date).
 - Retain the useful Task 1 row pattern: category icon and label, note/title where applicable, date and formatted amount, tappable access to Details. Income uses a plus sign and green styling; expense uses a minus sign and red styling. Keep the sign readable independently of color.
-- Each visible day group shows separate income and expense totals calculated from transactions matching the active filters. Do not substitute net alone. These totals do not include opening balance. Amounts use the selected reporting currency; convert the authoritative daily sum, not rounded row displays.
-- Example (USD, illustrative): a day with $500 income and $450 expenses shows separate +$500.00 and −$450.00 daily totals. With Income-only filter, the matching income total is $500 and expense total is zero. Home summaries remain unchanged.
+- All shows separate colored daily income and expense totals below the date. Income and Expense each show one neutral amount beside the date, without a repeated type label or an opposite-type zero. Individual tiles retain the signed green income and red expense amounts in every tab. Calculate the totals from the rows matching all applied filters. These totals do not include opening balance. Amounts use the selected reporting currency; convert the authoritative daily sum, not rounded row displays.
+- Example (USD, illustrative): a day with $500 income and $450 expenses shows separate +$500.00 and −$450.00 daily totals. The Income tab shows $500.00 beside the date. The Expense tab shows $450.00 in the same position. Home summaries remain unchanged.
 
 ### 5.2 Filters and state
 
@@ -101,11 +103,15 @@ Use lazy rendering for long lists and targeted reactive rebuilds as in ARCHITECT
 
 ### 5.3 Transaction Details
 
+**Implemented increment.** A tile opens Details by transaction ID. The view follows the same watched rows and category labels as history, independently of the current filters. It shows the signed USD amount, type, category, local date and full optional note. A missing ID offers a return to Transactions. Read failures offer retry. Edit opens the shared form and returns to the updated Details on success. Delete requires explicit approval and returns to the existing filtered history on success. A failed deletion keeps Details available for retry.
+
 Selecting a row opens Details for that transaction ID. Show type, amount in selected reporting currency, category label/icon, date, optional note and Edit/Delete actions. Preserve historical category information even if inactive. Edit opens the prefilled shared form; Delete requires confirmation (and projected balance warning when required). After successful deletion return to the appropriate transaction history and update summaries. Successful mutations receive feedback; failed mutations retain the current recoverable state.
 
 Distinguish not-found (return to Transactions) from persistence/read failure (appropriate retry). Do not display stale record data as a successful read or permit actions as though a missing record exists. The original prototype's expense action dialog is not the target flow. Task 2 Details layout is not visually verified.
 
 ## 6. Shared Add/Edit Transaction form and confirmations
+
+**Implemented increment.** Add defaults to Expense and today. Edit prefills the original values and allows the original inactive category to be retained. Changing type clears the category. New assignments require active compatible categories. The form accepts a USD amount, a date through today and a 200-character note. The warning shows current and projected Cash in USD. Each changed preview needs fresh approval. Cancel keeps the draft, and storage failure allows correction and retry. A successful add opens Transactions with a success message. Edit and Delete use the same approval flow as Add. Deletion shows the transaction and the projected Cash balance even when no deficit warning applies.
 
 | Field | Approved input behavior |
 | --- | --- |
